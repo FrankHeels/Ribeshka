@@ -30,18 +30,16 @@
       <div><h2 id="home-categories-title">Подберите рыбу по вкусу</h2></div>
     </div>
     {% if categories %}
-      <ul class="category-grid">
+      <ul class="category-grid" role="list">
         {% for category in categories %}
           <li class="category-card">
             <a href="{% url 'catalog:category' category.slug %}">
               <div class="category-card-media">
                 {% with sample_product=category.published_products.0 %}
                   {% if category.image %}
-                    <img src="{{ category.image.url }}" alt="{{ category.name }}" width="640" height="800" loading="lazy" decoding="async">
+                    <img src="{{ category.image.url }}" alt="" width="640" height="800" loading="lazy" decoding="async">
                   {% elif sample_product.primary_photo %}
-                    <img src="{{ sample_product.primary_photo.url }}" alt="{{ sample_product.primary_photo.alt_text|default:sample_product.name }}" width="640" height="800" loading="lazy" decoding="async">
-                  {% else %}
-                    <span class="image-placeholder"><span>Фото ещё не добавлено</span></span>
+                    <img src="{{ sample_product.primary_photo.url }}" alt="" width="640" height="800" loading="lazy" decoding="async">
                   {% endif %}
                 {% endwith %}
               </div>
