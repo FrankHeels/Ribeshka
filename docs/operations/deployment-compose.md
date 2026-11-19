@@ -40,7 +40,7 @@ docker compose ps
   TLS.
 - `worker` (`process_notifications`) включается только профилем `notifications`.
 - `moysklad-worker` (`process_moysklad`) включается только профилем `moysklad`; его условия
-  указаны в [руководстве МойСклад](moysklad-operations.md).
+  указаны в [руководстве МойСклад](../moysklad/moysklad-operations.md).
 
 Сначала проверь SMTP-профиль, не подключая worker:
 
@@ -79,4 +79,4 @@ compose down -v` удалит PostgreSQL, static и media; не запускай
 [спецификации публичного запуска](public-deployment-spec.md); требования к backup/restore — в
 [отдельном контракте](backup-restore.md).
 
-[Индекс Wiki](wiki/INDEX.md)
+[Индекс Wiki](../wiki/INDEX.md)

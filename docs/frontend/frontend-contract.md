@@ -1,6 +1,6 @@
 # Public frontend contract
 
-This document defines visible public-page behavior and interaction states. Route ownership is summarized in [`wiki/page-map.md`](wiki/page-map.md). Retail cart/request and consent rules belong in [`wiki/cart.md`](wiki/cart.md) and [`wiki/public-forms.md`](wiki/public-forms.md); keep detailed domain rules there instead of copying them here.
+This document defines visible public-page behavior and interaction states. Route ownership is summarized in [`../wiki/page-map.md`](../wiki/page-map.md). Retail cart/request and consent rules belong in [`../wiki/cart.md`](../wiki/cart.md) and [`../wiki/public-forms.md`](../wiki/public-forms.md); keep detailed domain rules there instead of copying them here.
 
 ## Shared page shell
 
@@ -9,7 +9,7 @@ This document defines visible public-page behavior and interaction states. Route
 - The shared `<head>` includes the `yandex-verification` and `google-site-verification` meta tags for site ownership verification in Yandex Webmaster and Google Search Console.
 - The desktop header and native `<details>` mobile menu expose assortment, wholesale, about, delivery, contacts, and cart. Keep the menu usable without JavaScript; enhancements must preserve keyboard and touch behavior. The cart link has an accessible name and optional line count.
 - The header does not display a phone number. The footer contains links to assortment, about, delivery, contacts, and all three legal documents; do not add contacts or social links there without changing the approved design.
-- `page_title`, optional `seo_title`, `meta_description`, and `meta_robots` feed shared metadata. Set `noindex, nofollow` for request-result pages, legal pages, and errors as appropriate. Request results are also sent with private no-store headers.
+- `page_title`, optional `seo_title`, `meta_description`, and `meta_robots` feed shared metadata. The session-specific cart, request-result pages, legal pages, and errors as appropriate use `noindex, nofollow`. Normal GET/HEAD/POST responses from the cart view, its database fallback, and request results also carry `X-Robots-Tag: noindex, nofollow` and private no-store headers.
 - `canonical_url` adds one absolute `rel="canonical"` link for home, wholesale, about, delivery, contacts, and public catalog pages. The SEO context processor uses the resolved route without query parameters; the category view overrides it with the actual paginator page (`?page=N` only for pages after the first). Tracking and other unrelated parameters are omitted. Pages whose `meta_robots` contains `noindex` do not render a canonical link, including errors and legal/request-result pages; `index, follow` permits the link. URL scheme and host follow the same trusted request/proxy configuration as sitemap.
 
 ## Template context
@@ -28,7 +28,7 @@ The route view or its presentation function owns each page context. Context proc
 | Legal routes — `content/legal.html` | `legal_html` (renderer-produced safe HTML), `legal_draft_notice: str`, `legal_navigation: list[dict]`, breadcrumbs and `meta_robots`. The archived consent route additionally passes `legal_revision: ConsentRevision`. |
 | Request-result routes | Only generic `page_title` and robots metadata are added to the shared context; no request object or identifier is rendered. |
 
-Sources: [`content/views.py`](../content/views.py), [`catalog/views.py`](../catalog/views.py), [`orders/cart/presentation.py`](../orders/cart/presentation.py), [`inquiries/request_flow/presentation.py`](../inquiries/request_flow/presentation.py), [`orders/views.py`](../orders/views.py), and the common context processors in `catalog/`, `orders/`, and `content/`.
+Sources: [`content/views.py`](../../content/views.py), [`catalog/views.py`](../../catalog/views.py), [`orders/cart/presentation.py`](../../orders/cart/presentation.py), [`inquiries/request_flow/presentation.py`](../../inquiries/request_flow/presentation.py), [`orders/views.py`](../../orders/views.py), and the common context processors in `catalog/`, `orders/`, and `content/`.
 
 ## Home and assortment
 
@@ -59,7 +59,8 @@ Sources: [`content/views.py`](../content/views.py), [`catalog/views.py`](../cata
 
 - About and delivery render the corresponding editable content-page body once, with paragraph formatting and escaping, as their introduction. If it is empty, an authored introduction replaces the generic pending-materials notice. Fixed editorial sections remain available alongside that introduction: about describes the assortment, quality and personal service with one thematic fish image; delivery explains weekday courier delivery and self-pickup by agreement. The image illustrates the product theme and is not presented as a photograph of the company's premises.
 - The contacts page renders configured primary phone, email, site links, hours, and address. Its map uses the separately configured fixed contact location below those details; keep address and external map links available if the embed fails.
-- The delivery page places its map after the text. The static legend lists indicative delivery costs: blue Kaliningrad 300 ₽, red outer zone 500 ₽, green Guryevsk 700 ₽. These figures do not calculate a cart fee; the manager confirms the address, delivery time and final cost. Below the map, a short company statement explains delivery by its own couriers Monday through Friday, at an agreed time. Keep this information, the static zone legend and textual fallback when the map is unavailable. See [`delivery-map.md`](delivery-map.md) for map behavior and provenance.
+- The delivery page places its map after the text. Keep the static zone legend and textual fallback when the map is unavailable. Delivery terms and indicative prices are in [`../wiki/mvp-scope.md`](../wiki/mvp-scope.md#бизнес-правила); map behavior and provenance are in [`delivery-map.md`](delivery-map.md).
+
 ## Legal pages
 
 - Legal bodies come from the allowlisted Markdown files in `docs/legal/`. Their content is runtime text: do not edit or normalize those files during Wiki maintenance. The renderer escapes raw HTML, rewrites known local legal links, and supports semantic tables with a keyboard-focusable narrow-screen wrapper.

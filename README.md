@@ -26,8 +26,9 @@ cp .env.example .env
 .venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(64))'
 ```
 
-Результат храните в локальном `.env` или secret store. `.env` исключён из Git,
-загружается каждым Django-процессом; переменные процесса имеют приоритет.
+Результат храните в локальном `.env` или secret store. `.env` исключён из Git;
+обычные Django-процессы загружают его, если не задан `FISHSITE_SKIP_DOTENV=1`.
+Переменные процесса имеют приоритет. Тестовый профиль использует отдельную среду.
 
 ```sh
 .venv/bin/python manage.py migrate
@@ -39,7 +40,10 @@ cp .env.example .env
 [localhost:8000/admin](http://127.0.0.1:8000/admin/).
 Фотографии хранятся в `media/` и не входят в Git. Для нового изолированного
 демо-окружения есть `manage.py seed_demo_catalog`; его цены и материалы
-демонстрационные. Команда не заменяет подтверждённое наполнение.
+демонстрационные. До запуска подготовьте синтетические изображения в
+`MEDIA_ROOT/catalog/products/` с именами из
+[`seed_demo_catalog.py`](catalog/management/commands/seed_demo_catalog.py): без них команда завершится ошибкой.
+Команда не заменяет подтверждённое наполнение.
 
 ## CSS
 
@@ -52,11 +56,11 @@ npm --prefix frontend run watch:css
 
 Редактируйте исходники в `frontend/`; `static/css/site.css` — результат сборки.
 Правила оформления и проверки мобильного экрана — в
-[дизайн-системе](docs/design-system.md).
+[дизайн-системе](docs/frontend/design-system.md).
 
 ## Тесты
 
-Автотестам нужен отдельный PostgreSQL из [инструкции тестового окружения](docs/test-environment.md).
+Автотестам нужен отдельный PostgreSQL из [инструкции тестового окружения](docs/development/test-environment.md).
 После первичной настройки:
 
 ```sh
@@ -68,10 +72,10 @@ npm --prefix frontend run watch:css
 
 | Задача | Инструкция |
 |---|---|
-| Создать обычного владельца, настроить TOTP, управлять заявками | [Панель владельца](docs/backoffice.md) |
+| Создать обычного владельца, настроить TOTP, управлять заявками | [Панель владельца](docs/product/backoffice.md) |
 | Настроить SMTP, проверить соединение, запустить почтовый worker | [Уведомления](docs/wiki/notifications.md) |
-| Проверить настоящее письмо Mail.ru на отдельной БД | [Ручная проверка SMTP](docs/mailru-smtp-practical-test.md) |
-| Связать товары, включить цены и ручную передачу в МойСклад | [Эксплуатация обмена](docs/moysklad-operations.md) |
-| Настроить карты и ключ Яндекса | [Карты](docs/delivery-map.md) |
-| Запустить приватный Compose-стенд | [Docker Compose](docs/deployment-compose.md) |
-| Подготовить публичный сервер, HTTPS и восстановление | [Спецификация запуска](docs/public-deployment-spec.md) |
+| Проверить настоящее письмо Mail.ru на отдельной БД | [Ручная проверка SMTP](docs/operations/mailru-smtp-practical-test.md) |
+| Связать товары, включить цены и ручную передачу в МойСклад | [Эксплуатация обмена](docs/moysklad/moysklad-operations.md) |
+| Настроить карты и ключ Яндекса | [Карты](docs/frontend/delivery-map.md) |
+| Запустить приватный Compose-стенд | [Docker Compose](docs/operations/deployment-compose.md) |
+| Подготовить публичный сервер, HTTPS и восстановление | [Спецификация запуска](docs/operations/public-deployment-spec.md) |

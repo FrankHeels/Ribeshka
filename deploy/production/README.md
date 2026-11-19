@@ -1,11 +1,11 @@
 # VPS: закрытая приёмка и HTTPS
 
-Для последующих выпусков используй [CI/CD](../../docs/ci-cd.md). При работе через агент
+Для последующих выпусков используй [CI/CD](../../docs/operations/ci-cd.md). При работе через агент
 `FISHSITE_RELEASE_SHA` и `FISHSITE_STATIC_DIR` задаются для каждого SHA; прежний общий
 `fishsite_static_files` не очищается и не используется новыми релизами. Ниже описан ручной
 bootstrap инфраструктуры. Перед ручными командами также задай эти две переменные из `.env.example`.
 
-Контракт запуска — [public-deployment-spec.md](../../docs/public-deployment-spec.md).
+Контракт запуска — [public-deployment-spec.md](../../docs/operations/public-deployment-spec.md).
 Эти файлы сами по себе не подтверждают готовность VPS. Нужен Docker Compose с поддержкой
 `env_file.format: raw` (v2.30+). Используй этот standalone Compose; не объединяй его с корневым.
 Рабочий каталог команд ниже — каталог релиза в `/opt/fishsite/releases/`.
@@ -43,7 +43,9 @@ bootstrap инфраструктуры. Перед ручными команда
 
    Отдельной закрытой SQL-процедурой создай owner/runtime-роли, схему и default privileges из контракта.
    Runtime не должен владеть БД/схемой или иметь DDL, superuser и наследуемые административные права.
-   Затем выполни миграции, импорт утверждённого пакета и сборку статики:
+   Под общим operations lock выполни миграции, импорт утверждённого пакета и сборку статики.
+   `loaddata` изменяет целевую БД; до него проверь пакет и повторный импорт в отдельной среде
+   по [контракту запуска](../../docs/operations/public-deployment-spec.md#релиз-база-и-импорт):
 
    ```sh
    docker compose --env-file deploy/production/.env -f deploy/production/compose.yaml --profile migration run --rm migration

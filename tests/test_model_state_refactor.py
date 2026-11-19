@@ -1,7 +1,7 @@
 """Account API ownership and reversible removal of duplicate model state.
 
 Run sequentially with the isolated PostgreSQL profile described in
-docs/test-environment.md; migration tests always restore the current graph.
+docs/development/test-environment.md; migration tests always restore the current graph.
 """
 
 import hashlib

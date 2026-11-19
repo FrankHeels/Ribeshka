@@ -1,7 +1,7 @@
 """Local-only tests for the Mail.ru SMTP preflight command."""
 
 # Запуск файла: `.venv/bin/python manage.py test tests.test_notification_smtp_preflight --settings=fishsite.settings_test --noinput`.
-# Тестовый профиль требует изолированный PostgreSQL из `docs/test-environment.md`
+# Тестовый профиль требует изолированный PostgreSQL из `docs/development/test-environment.md`
 # (кластер fishsite-tests на 127.0.0.1:15432 и БД test_fishsite); основная БД
 # и `.env` приложения не используются. Класс наследуется от SimpleTestCase и
 # запрещает обращения к БД. Настройки Mail.ru задаются синтетическим PROFILE
