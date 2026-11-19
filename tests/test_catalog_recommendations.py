@@ -30,29 +30,27 @@ class CatalogRecommendationTests(TestCase):
         HomepageRecommendation.objects.update_or_create(slot=1, defaults={"product": cls.selected})
         HomepageRecommendation.objects.update_or_create(slot=2, defaults={"product": cls.second})
 
-    def test_legacy_popular_parameter_keeps_all_published_category_products(self):
-        url = reverse("catalog:category", args=(self.category.slug,))
-        for query in ({}, {"popular": "1"}):
-            with self.subTest(query=query):
-                response = self.client.get(url, query)
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(list(response.context["products"]), [self.legacy_hit, self.selected])
-                self.assertNotContains(response, "Фильтр товаров категории")
-                self.assertNotContains(response, "Хиты продаж")
-                self.assertNotContains(response, "product-popular-badge")
-
-    def test_legacy_parameter_preserves_pagination(self):
+    def test_legacy_popular_parameter_keeps_all_products_and_pagination(self):
         for index in range(11):
             Product.objects.create(
                 name=f"Рыба {index:02d}", slug=f"pagination-fish-{index}", category=self.category,
                 price_per_kg=Decimal("100.00"), is_published=True, display_order=10 + index,
             )
         url = reverse("catalog:category", args=(self.category.slug,))
-        response = self.client.get(url, {"popular": "1", "page": "2"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["page_obj"].paginator.count, 13)
-        self.assertEqual(response.context["page_obj"].number, 2)
-        self.assertEqual([p.slug for p in response.context["products"]], ["pagination-fish-10"])
+        for query in ({}, {"popular": "1"}):
+            with self.subTest(query=query):
+                response = self.client.get(url, query)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["page_obj"].paginator.count, 13)
+                self.assertEqual(list(response.context["products"])[:2], [self.legacy_hit, self.selected])
+                self.assertNotContains(response, "Фильтр товаров категории")
+                self.assertNotContains(response, "Хиты продаж")
+                self.assertNotContains(response, "product-popular-badge")
+
+                response = self.client.get(url, {**query, "page": "2"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["page_obj"].number, 2)
+                self.assertEqual([p.slug for p in response.context["products"]], ["pagination-fish-10"])
 
     def test_home_hits_follow_explicit_slots_and_ignore_legacy_flag(self):
         response = self.client.get(reverse("home"))

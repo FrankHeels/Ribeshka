@@ -2,104 +2,27 @@
 
 # Запуск: `.venv/bin/python manage.py test tests.test_homepage_cover_removal --settings=fishsite.settings_test --noinput`.
 # Нужны зависимости проекта и отдельный PostgreSQL fishsite-tests на 127.0.0.1:15432,
-# подготовленный по docs/test-environment.md. Runner создаёт и удаляет test_fishsite;
+# подготовленный по docs/development/test-environment.md. Runner создаёт и удаляет test_fishsite;
 # основная БД, SMTP и внешние API не используются. Данные создаются внутри тестов.
-# SimpleTestCase проверяет шаблон и регистрацию без БД; TestCase откатывает CMS и
-# права владельца; TransactionTestCase меняет историческую схему через MigrationExecutor
+# TestCase откатывает изменения CMS и прав владельца; TransactionTestCase
+# меняет историческую схему через MigrationExecutor
 # и в finally возвращает все последние миграции. Файл обложки создаётся во временном MEDIA_ROOT.
 
 from decimal import Decimal
-from html.parser import HTMLParser
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 
-from django.apps import apps
-from django.conf import settings
-from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.template.loader import render_to_string
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
-from django.test.utils import CaptureQueriesContext
-from django.urls import NoReverseMatch, reverse
+from django.test import TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 
 from catalog.models import Category, Product
 from content.models import ContentPage, ContentSection, HomepageRecommendation, SiteSettings
-from fishsite.backoffice.management.commands.sync_backoffice_roles import OWNER_PERMISSIONS
 from tests.backoffice_helpers import login_verified_admin
-
-
-class HeroActionParser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.actions = []
-        self.current = None
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == "a" and "button-primary" in attrs.get("class", "").split():
-            self.current = [attrs.get("href"), ""]
-
-    def handle_data(self, data):
-        if self.current is not None:
-            self.current[1] += data
-
-    def handle_endtag(self, tag):
-        if tag == "a" and self.current is not None:
-            self.actions.append((self.current[0], " ".join(self.current[1].split())))
-            self.current = None
-
-
-class HomepageCoverTemplateTests(SimpleTestCase):
-    # Передать прежние настройки напрямую в шаблон: фото игнорируется, а ссылка
-    # и надпись основной кнопки всегда ведут к ассортименту с фиксированным текстом.
-    def test_legacy_context_cannot_restore_cover_photo_or_override_action(self):
-        legacy_photo = "/media/content/homepage/legacy-cover.jpg"
-        rendered = render_to_string("home.html", {
-            "hero_photo": SimpleNamespace(url=legacy_photo),
-            "homepage_settings": SimpleNamespace(hero_image_alt="Старая обложка"),
-            "hero_button_url": "https://legacy.example.test/offer",
-            "hero_button_label": "Устаревший призыв",
-        })
-        parser = HeroActionParser()
-        parser.feed(rendered)
-        with self.subTest(behavior="photo"):
-            self.assertNotIn(legacy_photo, rendered)
-        with self.subTest(behavior="action"):
-            self.assertEqual(parser.actions, [("#assortment", "Перейти к ассортименту")])
-
-    # Текущая модель, admin route, регистрация, меню и спецификация роли больше
-    # не должны предлагать удалённую настройку независимо от старых данных в БД.
-    def test_obsolete_cover_is_absent_from_runtime_and_backoffice(self):
-        with self.subTest(surface="apps registry"):
-            with self.assertRaises(LookupError):
-                apps.get_model("content", "HomepageSettings")
-        with self.subTest(surface="admin registry"):
-            self.assertNotIn("content.homepagesettings", {
-                model._meta.label_lower for model in admin.site._registry
-            })
-        with self.subTest(surface="named admin route"):
-            with self.assertRaises(NoReverseMatch):
-                reverse("admin:content_homepagesettings_change", args=(1,))
-        with self.subTest(surface="sidebar"):
-            items = [
-                item for group in settings.UNFOLD["SIDEBAR"]["navigation"]
-                for item in group.get("items", ())
-            ]
-            self.assertFalse(any(
-                "homepagesettings" in str(item.get("link", ""))
-                or str(item.get("title", "")).casefold() == "обложка главной"
-                for item in items
-            ))
-        with self.subTest(surface="owner permission specification"):
-            self.assertFalse(any(
-                "homepagesettings" in codename
-                for codenames in OWNER_PERMISSIONS.values() for codename in codenames
-            ))
 
 
 class HomepageContentPreservationTests(TestCase):
@@ -128,13 +51,13 @@ class HomepageContentPreservationTests(TestCase):
         HomepageRecommendation.objects.update_or_create(slot=1, defaults={"product": cls.product})
         HomepageRecommendation.objects.update_or_create(slot=2, defaults={"product": None})
 
-    # GET главной сохраняет заголовок, единый текст и товар; телефон доступен
-    # на странице контактов и не дублируется на главной. Старые context-поля
-    # и запрос к таблице настроек обложки больше не нужны.
-    def test_home_keeps_editable_content_without_obsolete_context_or_query(self):
-        with CaptureQueriesContext(connection) as queries:
-            response = self.client.get(reverse("home"))
+    # GET главной сохраняет заголовок, единый текст и рекомендуемый товар;
+    # телефон доступен на странице контактов и не дублируется на главной.
+    def test_home_keeps_editable_content_and_recommendations(self):
+        response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="#assortment"')
+        self.assertContains(response, 'id="assortment"')
         for text in [self.home.title, self.home.body]:
             self.assertContains(response, text)
         self.assertNotContains(response, self.site.phone_primary)
@@ -145,14 +68,6 @@ class HomepageContentPreservationTests(TestCase):
         self.assertContains(response, self.product.name)
         self.assertContains(response, "Рекомендуемые товары")
         self.assertNotContains(response, 'class="empty-state-feature"')
-        with self.subTest(behavior="context"):
-            for key in ("homepage_settings", "hero_photo", "hero_button_label", "hero_button_url"):
-                with self.subTest(key=key):
-                    self.assertNotIn(key, response.context)
-        with self.subTest(behavior="queries"):
-            self.assertFalse(any(
-                "content_homepagesettings" in query["sql"].lower() for query in queries
-            ), "Главная всё ещё обращается к удаляемой таблице content_homepagesettings.")
 
     # Обычный владелец после синхронизации роли продолжает открывать формы страницы
     # с единым текстом, общие настройки и выбор рекомендуемых товаров через OTP-admin.

@@ -17,16 +17,20 @@ from unittest.mock import patch
 import psycopg
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import DatabaseError, close_old_connections, connections, transaction
 from django.test import Client, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from catalog.models import Category, Product
 from inquiries.models import Inquiry
-from integrations.models import NotificationOutbox
+from integrations.models import MoySkladOrderLink, MoySkladTask, NotificationOutbox
+from integrations.moysklad.catalog_sync import link_product, upsert_product
+from integrations.moysklad.controls import start_export
 from integrations.public_forms import enqueue_notification
 from orders.cart import CART_SESSION_KEY
 from orders.models import Order
+from tests.moysklad_helpers import moysklad_config, product_payload
 
 
 class CommittedRequestScenarios(TransactionTestCase):
@@ -267,8 +271,16 @@ class CommittedRequestScenarios(TransactionTestCase):
 
     # Два одновременных розничных POST одного ключа и одной сессии оба получают
     # redirect на один URL, но сохраняются ровно один заказ и одна outbox-запись.
-    @override_settings(PUBLIC_FORM_RATE_LIMIT=50)
+    # Даже при включённом экспорте задача МойСклада без решения владельца не создаётся.
+    @override_settings(PUBLIC_FORM_RATE_LIMIT=50, MOYSKLAD=moysklad_config())
     def test_concurrent_duplicate_retail_posts_create_exactly_one_order_and_outbox(self):
+        owner = get_user_model().objects.create_superuser(
+            username=f"race-owner-{self.marker}", password="test-password",
+        )
+        source_id = uuid.uuid4()
+        upsert_product(product_payload(source_id, price="14.25"))
+        link_product(product_id=self.product.pk, external_product_id=source_id, actor=owner)
+        start_export(actor=owner)
         self.add_cart_product(self.client, weight="2")
         submission = self.retail_submission(self.client)
         clients = self.clients_for_same_session()
@@ -281,6 +293,8 @@ class CommittedRequestScenarios(TransactionTestCase):
         order = Order.objects.get(submission_key=submission["submission_key"])
         self.assertEqual(Order.objects.filter(submission_key=submission["submission_key"]).count(), 1)
         self.assertEqual(NotificationOutbox.objects.filter(order=order).count(), 1)
+        self.assertFalse(MoySkladOrderLink.objects.filter(order=order).exists())
+        self.assertFalse(MoySkladTask.objects.filter(kind="export_order", order_link__order=order).exists())
 
     # Два одновременных оптовых POST одного ключа и одной сессии оба получают
     # redirect на один URL, но сохраняются ровно одна заявка и одна outbox-запись.

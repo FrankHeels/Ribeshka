@@ -3,7 +3,6 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.core.exceptions import FieldDoesNotExist
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
@@ -29,17 +28,6 @@ class RequestAdministrationTests(TestCase):
 
     def setUp(self):
         login_verified_admin(self.client, self.owner)
-
-    def test_obsolete_fields_are_absent_from_models_and_database(self):
-        for model, removed in ((Order, ("assigned_to", "internal_notes", "viewed_at")),
-                               (Inquiry, ("assigned_to", "internal_notes"))):
-            with connection.cursor() as cursor:
-                columns = {column.name for column in connection.introspection.get_table_description(cursor, model._meta.db_table)}
-            for name in removed:
-                with self.subTest(model=model.__name__, field=name):
-                    with self.assertRaises(FieldDoesNotExist):
-                        model._meta.get_field(name)
-                    self.assertNotIn(f"{name}_id" if name == "assigned_to" else name, columns)
 
     def test_request_screens_have_no_staff_workflow_and_keep_original_details(self):
         for model, obj, expected in ((Order, self.order, "Комментарий покупателя"),

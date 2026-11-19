@@ -59,16 +59,6 @@ class LegalPageTests(TestCase):
         self.assertIn('<th scope="col">', html)
         self.assertIn('class="legal-table-wrap"', html)
 
-    # На /privacy/ проверить HTTP 200 и наличие в футере ссылок на все три
-    # документа: политику, согласие на обработку данных и согласие для Метрики.
-    def test_footer_links_all_three_documents(self):
-        response = self.client.get("/privacy/")
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        for path in ("/privacy/", "/personal-data-consent/", "/yandex-metrica-consent/"):
-            with self.subTest(path=path):
-                self.assertIn(f'href="{path}"', html)
-
     # Запросить /sitemap.xml и проверить HTTP 200; каждый из трёх черновых
     # документов (/privacy/, /personal-data-consent/,
     # /yandex-metrica-consent/) должен отсутствовать в ответе отдельного

@@ -43,14 +43,17 @@ class SinglePageTextTests(TestCase):
                 self.assertNotContains(response, 'type="file"')
                 self.assertContains(response, '<details>')
                 text = f"Содержимое {key}\n\n<script>не выполнять</script>"
+                title = f"Обновлённый заголовок {key}"
                 response = self.client.post(url, {
-                    "body": text, "title": page.title,
+                    "body": text, "title": title,
                     "seo_title": page.seo_title, "seo_description": page.seo_description,
                 })
                 self.assertEqual(response.status_code, 302)
                 page.refresh_from_db()
                 self.assertEqual(page.body, text)
+                self.assertEqual(page.title, title)
                 public = Client().get(path)
+                self.assertContains(public, title)
                 self.assertContains(public, f"Содержимое {key}", count=1)
                 self.assertContains(public, "&lt;script&gt;")
                 self.assertNotContains(public, "<script>не выполнять</script>")
