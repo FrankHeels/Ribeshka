@@ -40,12 +40,13 @@ STREAM_HELP = {
     "statuses": "Читает учётные статусы заказов МойСклад. Не меняет остатки и не гарантирует наличие товара.",
 }
 CANDIDATE_ERROR_LABELS = {
-    "invalid_price": "Некорректная розничная цена",
-    "missing_price": "Не указана цена выбранного розничного прайса",
-    "invalid_currency": "Валюта розничной цены не соответствует настроенной",
-    "duplicate_price": "Для выбранного розничного прайса указано несколько цен",
     "unsupported_type": "Этот тип номенклатуры пока не поддерживается",
 }
+# Legacy rows can retain a previously valid price after a later price error.
+CANDIDATE_PRICE_ERRORS = frozenset((
+    "missing_price", "invalid_price", "invalid_currency", "duplicate_price",
+    "invalid_reference", "invalid_reference_type", "invalid_uuid", "identity_mismatch",
+))
 ACTION_PERMISSIONS = {
     "check": "integrations.manage_moysklad",
     "catalog": "integrations.sync_moysklad_catalog",
@@ -53,6 +54,13 @@ ACTION_PERMISSIONS = {
     "start_export": "integrations.manage_moysklad",
     "stream": "integrations.manage_moysklad",
 }
+
+
+def _candidate_sources(config):
+    return MoySkladProduct.objects.filter(
+        account_id=config.account_id, entity_type="product", product__isnull=True,
+        last_checked_price__gt=0,
+    ).exclude(last_error_code__in=CANDIDATE_PRICE_ERRORS)
 
 
 def _source_unit_label(source, config):
@@ -235,7 +243,7 @@ def _moysklad_context(*, technical=False):
                 moysklad_link__deletion_requested_at__isnull=True,
             ),
         ).count(),
-        "candidate_count": sources.filter(product__isnull=True).count(),
+        "candidate_count": _candidate_sources(config).count(),
         "pending_price_count": sources.filter(price_pending_since__isnull=False).count(),
         "pending_price_oldest": sources.aggregate(oldest=Min("price_pending_since"))["oldest"],
         "blocked_count": Product.objects.filter(integration_block_reason__gt="", moysklad_product__account_id=config.account_id).count(),
@@ -311,7 +319,7 @@ def moysklad_candidates(request):
     except (ImproperlyConfigured, MoySkladError) as error:
         context["configuration_error"] = action_error(error)
         return local_response(request, "admin/moysklad/candidates.html", context)
-    sources = MoySkladProduct.objects.filter(account_id=config.account_id, entity_type="product", product__isnull=True).order_by("name", "pk")
+    sources = _candidate_sources(config).order_by("name", "pk")
     query = request.GET.get("q", "").strip()[:200]
     if query:
         sources = sources.filter(Q(name__icontains=query) | Q(code__icontains=query) | Q(article__icontains=query))
@@ -327,8 +335,6 @@ def moysklad_candidates(request):
             reason = "Единица не соответствует настроенному килограмму"
         elif source.last_error_code:
             reason = CANDIDATE_ERROR_LABELS.get(source.last_error_code, safe_error_code(source.last_error_code))
-        elif source.last_checked_price is None or source.last_checked_price <= 0:
-            reason = "Нет проверенной положительной цены"
         unit = _source_unit_label(source, config)
         candidates.append({"id": source.external_id, "name": source.name, "code": source.code, "article": source.article,
                            "unit": unit, "price": source.last_checked_price, "checked_at": source.price_checked_at, "reason": reason})
