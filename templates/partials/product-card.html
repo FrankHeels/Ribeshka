@@ -1,6 +1,5 @@
 <article class="product-card">
   <a class="product-card-image" href="{% url 'catalog:product' product.slug %}">
-    {% if recommended %}<span class="product-popular-badge">Хит</span>{% endif %}
     {% if product.primary_photo %}
       <img src="{{ product.primary_photo.url }}" alt="{{ product.primary_photo.alt_text|default:product.name }}" loading="lazy" decoding="async" width="640" height="800">
     {% else %}

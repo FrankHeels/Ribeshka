@@ -67,7 +67,7 @@ class HomepageContentPreservationTests(TestCase):
         self.assertEqual(response.context["featured_products"], [self.product])
         self.assertContains(response, self.product.name)
         self.assertContains(response, "Рекомендуемые товары")
-        self.assertNotContains(response, 'class="empty-state-feature"')
+        self.assertNotContains(response, "Пока нет рекомендаций.")
 
     # Обычный владелец после синхронизации роли продолжает открывать формы страницы
     # с единым текстом, общие настройки и выбор рекомендуемых товаров через OTP-admin.

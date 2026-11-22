@@ -16,7 +16,6 @@
       <p>{{ legal_draft_notice }}</p>
     </aside>
     <nav class="legal-document-nav" aria-label="Документы о персональных данных">
-      <span class="footer-heading">Документы</span>
       <ul>
         {% for item in legal_navigation %}
           <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title }}</a></li>

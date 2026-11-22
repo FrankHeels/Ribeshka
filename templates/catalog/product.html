@@ -38,7 +38,7 @@
         </fieldset>
         {% if not forms_enabled %}<p class="form-status" role="status">{% if preview_mode %}Добавление в корзину недоступно в предпросмотре.{% else %}Добавление в корзину ещё не подключено.{% endif %}</p>{% endif %}
       </form>
-      <p class="notice">Актуальную цену и наличие нужного объёма подтвердит менеджер. Выбранный вес — ваше пожелание к заявке.</p>
+      <p class="notice">Менеджер подтвердит наличие, фактический вес и цену.</p>
       <a class="product-delivery text-link" href="{% url 'content:delivery' %}">Доставка и самовывоз по согласованию</a>
     </div>
   </article>

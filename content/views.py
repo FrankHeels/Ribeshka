@@ -25,7 +25,7 @@ PAGE_DEFAULTS = {
     ContentPage.Key.CONTACTS: (
         "Контакты",
         "Контактные сведения продавца будут добавлены после их подтверждения.",
-        "Контактные сведения ещё не предоставлены заказчиком.",
+        "Контактные данные пока не опубликованы.",
     ),
     ContentPage.Key.PRIVACY: (
         "Политика обработки персональных данных",
@@ -59,15 +59,6 @@ def home(request):
         and not recommendation.product.integration_block_reason
     ]
     catalog_ready = Product.objects.published().exists()
-    hero_values = [
-        {"icon": icon, "text": text}
-        for icon, text in (
-            ("img/quality-raw-material.svg", "Сырье высочайшего качества"),
-            ("img/own-production.svg", "Собственное производство"),
-            ("img/modern-standards.svg", "Новейшие стандарты"),
-        )
-    ]
-
     return render(
         request,
         "home.html",
@@ -83,7 +74,7 @@ def home(request):
             "categories": categories,
             "featured_products": featured_products,
             "catalog_ready": catalog_ready,
-            "hero_values": hero_values,
+            "hero_values": ("Сырье высочайшего качества", "Собственное производство", "Новейшие стандарты"),
             "about_summary": page.body if page else "",
         },
     )

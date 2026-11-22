@@ -225,7 +225,7 @@ class SessionCartTests(TestCase):
         self.assertContains(response, 'id="product-weight"', status_code=400)
         self.assertContains(response, 'value="0"', status_code=400)
         self.assertContains(response, 'href="#product-weight"', status_code=400)
-        self.assertContains(response, "Минимальный вес — 1 кг.", status_code=400)
+        self.assertContains(response, "Укажите вес от 1 кг.", status_code=400)
         self.assertEqual(self.cart_lines(client), {})
 
     # После скрытия ранее добавленного товара ошибочный add другой позиции

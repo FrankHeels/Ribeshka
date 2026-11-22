@@ -1,4 +1,4 @@
-"""Homepage recommendations are the sole public selection of sales hits."""
+"""Homepage recommendations follow the slots selected by the owner."""
 from decimal import Decimal
 
 from django.test import TestCase
@@ -52,11 +52,14 @@ class CatalogRecommendationTests(TestCase):
                 self.assertEqual(response.context["page_obj"].number, 2)
                 self.assertEqual([p.slug for p in response.context["products"]], ["pagination-fish-10"])
 
-    def test_home_hits_follow_explicit_slots_and_ignore_legacy_flag(self):
+    def test_home_recommendations_follow_explicit_slots_and_ignore_legacy_flag(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["featured_products"], [self.selected, self.second])
-        self.assertContains(response, '<span class="product-popular-badge">Хит</span>', count=2, html=True)
+        self.assertContains(response, '<article class="product-card">', count=2)
+        self.assertContains(response, self.selected.name)
+        self.assertContains(response, self.second.name)
+        self.assertNotContains(response, ">Хит<")
 
     def test_unavailable_recommendations_have_no_automatic_replacements(self):
         for changes in ({"is_published": False}, {"integration_block_reason": "source_deleted"}):
@@ -67,7 +70,16 @@ class CatalogRecommendationTests(TestCase):
                 Product.objects.filter(pk=self.selected.pk).update(**changes)
                 response = self.client.get(reverse("home"))
                 self.assertEqual(response.context["featured_products"], [self.second])
-                self.assertContains(response, '<span class="product-popular-badge">Хит</span>', count=1, html=True)
+                self.assertContains(response, '<article class="product-card">', count=1)
+                self.assertContains(response, self.second.name)
+                self.assertNotContains(response, self.selected.name)
+
+    def test_empty_recommendation_slots_do_not_imply_an_empty_catalog(self):
+        HomepageRecommendation.objects.update(product=None)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, self.category.name)
+        self.assertContains(response, "Пока нет рекомендаций.")
+        self.assertNotContains(response, "Готовим каталог к публикации.")
 
     def test_product_form_does_not_offer_a_second_selection_of_hits(self):
         form = ProductAdminForm(instance=self.selected)

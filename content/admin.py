@@ -142,7 +142,6 @@ class RecommendationForm(forms.Form):
             field = self.fields[field_name]
             field.queryset = choices
             field.initial = current_products.get(slot)
-            field.help_text = "Выбирайте опубликованный товар. Скрытый товар остаётся в списке только пока закреплён здесь."
 
     def clean(self):
         cleaned = super().clean()

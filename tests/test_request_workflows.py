@@ -232,7 +232,8 @@ class PrimaryRequestWorkflowTests(TestCase):
 
         success = self.client.get(response.url)
         self.assertEqual(success.status_code, 200)
-        self.assertContains(success, "Заявка принята. Менеджер свяжется с вами")
+        self.assertContains(success, '<h1 id="success-title">Заявка принята</h1>', html=True)
+        self.assertContains(success, "Менеджер свяжется с вами.")
         self.assertNotContains(success, inquiry.inquiry_number)
         self.assertNotIn("inquiry", success.context)
         self.assertNotIn("inquiry_number", success.context)

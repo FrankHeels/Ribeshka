@@ -2,7 +2,6 @@
 {% block content %}
   <header class="page-heading">
     <h1>Каталог рыбной продукции</h1>
-    <p>{% if catalog_ready %}Найдите товар по названию или выберите категорию.{% else %}Ассортимент и цены публикуются после подтверждения материалов.{% endif %}</p>
   </header>
 
   {% if catalog_error %}<div class="notice notice-error" role="alert">{{ catalog_error }}</div>{% endif %}
@@ -16,7 +15,7 @@
       <form class="catalog-controls" method="get" action="{% url 'catalog:index' %}" role="search">
         <div class="field field-search">
           <label for="catalog-search">Поиск по названию</label>
-          <input id="catalog-search" name="q" type="search" value="{{ search_query }}" placeholder="Название товара" {% if not catalog_ready %}disabled{% endif %}>
+          <input id="catalog-search" name="q" type="search" value="{{ search_query }}" {% if not catalog_ready %}disabled{% endif %}>
         </div>
         <div class="field field-sort">
           <label for="catalog-sort">Сортировка</label>
@@ -37,7 +36,7 @@
       {% elif search_query and catalog_ready %}
         <div class="empty-state" role="status"><h2>Ничего не найдено</h2><p>Измените запрос или откройте список категорий.</p></div>
       {% elif not catalog_ready %}
-        <div class="empty-state" role="status"><h2>Каталог пока не заполнен</h2><p>Опубликованные категории и товары появятся здесь после добавления подтверждённых материалов.</p></div>
+        <div class="empty-state" role="status"><h2>Каталог пока не заполнен</h2></div>
       {% else %}
         <div class="empty-state" role="status"><h2>В этой категории пока нет товаров</h2><p>Посмотрите другие категории каталога.</p></div>
       {% endif %}
