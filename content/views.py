@@ -74,7 +74,11 @@ def home(request):
             "categories": categories,
             "featured_products": featured_products,
             "catalog_ready": catalog_ready,
-            "hero_values": ("Сырье высочайшего качества", "Собственное производство", "Новейшие стандарты"),
+            "hero_values": (
+                ("img/quality-raw-material.svg", "Сырье высочайшего качества"),
+                ("img/own-production.svg", "Собственное производство"),
+                ("img/modern-standards.svg", "Новейшие стандарты"),
+            ),
             "about_summary": page.body if page else "",
         },
     )
