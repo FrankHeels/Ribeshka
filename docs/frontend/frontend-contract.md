@@ -36,7 +36,7 @@ Sources: [`content/views.py`](../../content/views.py), [`catalog/views.py`](../.
 - Home categories and recommendations use only public records. The owner selects recommended products manually. The section has its own empty state when neither slot holds a public product. Missing category imagery falls back to a sample product image, then to a text placeholder. A missing public assortment gets a visible empty state.
 - The hero notice always says prices are indicative, the manager confirms availability and final cost, and a request does not reserve stock. Keep this next to the primary action and readable on narrow screens.
 - The home company copy comes from the single editable home body. The company section uses a cream surface; its supporting note remains selectable HTML without the old paper artwork. The home contact panel links to the contact page and renders configured site links; full contact details stay on `/contacts/`.
-- Category pages list public products and paginate. Product cards show the current public price as indicative. Product detail shows the product’s price/weight information and explains that the manager confirms current price and availability.
+- Category pages list public products and paginate. Product cards on the home and category pages show the price per kilogram. The product page labels it as indicative and explains that the manager confirms availability, actual weight and price.
 
 ## Product weight and cart controls
 
