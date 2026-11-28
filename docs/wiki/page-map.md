@@ -4,7 +4,7 @@
 
 | Маршрут | Текущее поведение | Где менять требования |
 |---|---|---|
-| `/` | Главная: hero, открытые категории, до двух рекомендаций, информация о компании, шаги заявки, получение и контакты | [`../frontend/frontend-contract.md`](../frontend/frontend-contract.md), `content.views.home`, `templates/home.html` |
+| `/` | Главная: hero, открытые категории, подборка «Хиты продаж», информация о компании, шаги заявки, получение и контакты | [`../frontend/frontend-contract.md`](../frontend/frontend-contract.md), `content.views.home`, `templates/home.html` |
 | `/catalog/categories/<slug>/` | Открытая категория, до 12 товаров на странице | `catalog.views.category`, `templates/catalog/category.html` |
 | `/catalog/products/<slug>/` | Карточка опубликованного товара и выбор желаемого веса | [`cart.md`](cart.md), `catalog.views.product`, `templates/catalog/product.html` |
 | `/cart/` | Сессионная корзина и розничная форма заявки; страница закрыта для индексации и кэширования | [`cart.md`](cart.md), [`public-forms.md`](public-forms.md), [`../frontend/frontend-contract.md`](../frontend/frontend-contract.md) |

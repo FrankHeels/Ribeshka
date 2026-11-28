@@ -56,15 +56,15 @@
 
   <section class="home-section home-products" aria-labelledby="home-products-title">
     <div class="section-heading">
-      <h2 id="home-products-title">Рекомендуемые товары</h2>
+      <h2 id="home-products-title">Хиты продаж</h2>
       <a class="text-link" href="#assortment">Все категории</a>
     </div>
     {% if featured_products %}
       <div class="product-grid">
-        {% for product in featured_products|slice:":2" %}{% include "partials/product-card.html" with product=product compact=True %}{% endfor %}
+        {% for product in featured_products %}{% include "partials/product-card.html" with product=product compact=True %}{% endfor %}
       </div>
     {% else %}
-      <p class="empty-inline" role="status">Пока нет рекомендаций.</p>
+      <p class="empty-inline" role="status">Хиты продаж пока не выбраны.</p>
     {% endif %}
   </section>
 

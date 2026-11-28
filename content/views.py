@@ -8,7 +8,7 @@ from django.views.decorators.http import require_safe
 from catalog.models import Category, Product
 from .legal_documents import LEGAL_DOCUMENTS, render_legal_document
 from .contact_location import CONTACT_LOCATION
-from .models import ConsentRevision, ContentPage, HomepageRecommendation
+from .models import ConsentRevision, ContentPage
 
 
 PAGE_DEFAULTS = {
@@ -51,13 +51,7 @@ def home(request):
         )
     )
     request.navigation_categories = categories
-    recommendations = HomepageRecommendation.objects.select_related("product").prefetch_related("product__images").order_by("slot")
-    featured_products = [
-        recommendation.product
-        for recommendation in recommendations
-        if recommendation.product_id and recommendation.product.is_published
-        and not recommendation.product.integration_block_reason
-    ]
+    featured_products = list(published_products.homepage_bestsellers())
     catalog_ready = Product.objects.published().exists()
     return render(
         request,

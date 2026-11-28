@@ -328,7 +328,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Товары", "icon": "inventory_2", "link": "/admin/catalog/product/", "permission": lambda request: request.user.has_perm("catalog.view_product")},
                     {"title": "Категории", "icon": "category", "link": "/admin/catalog/category/", "permission": lambda request: request.user.has_perm("catalog.view_category")},
-                    {"title": "Рекомендуемые товары", "icon": "star", "link": "/admin/content/homepagerecommendation/", "permission": lambda request: request.user.has_perm("content.change_homepagerecommendation")},
+                    {"title": "Хиты продаж", "icon": "star", "link": "/admin/content/homepagerecommendation/", "permission": lambda request: request.user.has_perm("content.change_homepagerecommendation")},
                 ],
             },
             {

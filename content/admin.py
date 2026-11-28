@@ -1,16 +1,9 @@
-from django import forms
-from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.shortcuts import redirect
+from django.contrib import admin
 from unfold.admin import ModelAdmin, StackedInline
-
-from catalog.models import Product
 
 from .models import (
     ConsentRevision,
     ContentPage,
-    HomepageRecommendation,
     SiteSettings,
     SiteLink,
 )
@@ -123,104 +116,6 @@ class SiteSettingsAdmin(SingletonAdmin):
         ("Контакты", {"fields": ("phone_primary", "email", "address", "opening_hours")}),
         ("Подвал сайта", {"fields": ("footer_notice",)}),
     )
-
-
-class RecommendationForm(forms.Form):
-    first_product = forms.ModelChoiceField(queryset=Product.objects.none(), label="Первый товар", required=False)
-    second_product = forms.ModelChoiceField(queryset=Product.objects.none(), label="Второй товар", required=False)
-
-    def __init__(self, *args, current_products=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        current_products = current_products or {1: None, 2: None}
-        current_ids = {pk for pk in current_products.values() if pk}
-        choices = Product.objects.filter(is_published=True).order_by("name", "pk")
-        if current_ids:
-            from django.db.models import Q
-
-            choices = Product.objects.filter(Q(is_published=True) | Q(pk__in=current_ids)).order_by("name", "pk")
-        for field_name, slot in (("first_product", 1), ("second_product", 2)):
-            field = self.fields[field_name]
-            field.queryset = choices
-            field.initial = current_products.get(slot)
-
-    def clean(self):
-        cleaned = super().clean()
-        first = cleaned.get("first_product")
-        second = cleaned.get("second_product")
-        current_ids = getattr(self, "current_products", {})
-        if first and second and first.pk == second.pk:
-            raise ValidationError("Один товар нельзя поставить в оба места.")
-        for field_name, slot, product in (("first_product", 1, first), ("second_product", 2, second)):
-            if product and not product.is_published and product.pk != current_ids.get(slot):
-                self.add_error(field_name, "Скрытый товар нельзя выбрать заново. Сначала опубликуйте его.")
-        return cleaned
-
-    def set_current_products(self, current_products):
-        self.current_products = current_products
-
-
-@admin.register(HomepageRecommendation)
-class HomepageRecommendationAdmin(ModelAdmin):
-    change_list_template = "admin/content/homepage_recommendations.html"
-    list_display = ("slot", "product")
-    ordering = ("slot",)
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return super().has_change_permission(request, obj)
-
-    def changelist_view(self, request, extra_context=None):
-        if not request.user.has_perm("content.change_homepagerecommendation"):
-            return super().changelist_view(request, extra_context)
-
-        form = None
-        with transaction.atomic():
-            if request.method == "POST":
-                for slot in HomepageRecommendation.Slot.values:
-                    HomepageRecommendation.objects.get_or_create(slot=slot)
-            rows = list(HomepageRecommendation.objects.select_for_update().order_by("slot"))
-            current = {row.slot: row.product_id for row in rows}
-            if request.method == "POST":
-                form = RecommendationForm(request.POST, current_products=current)
-                form.set_current_products(current)
-                if form.is_valid():
-                    selected = {
-                        1: form.cleaned_data["first_product"],
-                        2: form.cleaned_data["second_product"],
-                    }
-                    HomepageRecommendation.objects.filter(slot__in=(1, 2)).update(product=None)
-                    for row in rows:
-                        product = selected[row.slot]
-                        row.product_id = product.pk if product else None
-                        HomepageRecommendation.objects.filter(pk=row.pk).update(product_id=row.product_id)
-                        if current.get(row.slot) != row.product_id:
-                            self.log_change(request, row, "Сохранён выбор рекомендуемых товаров на главной странице.")
-                    self.message_user(request, "Рекомендуемые товары сохранены.", messages.SUCCESS)
-                    return redirect("admin:content_homepagerecommendation_changelist")
-            else:
-                form = RecommendationForm(current_products=current)
-                form.set_current_products(current)
-
-        context = {
-            **self.admin_site.each_context(request),
-            "title": "Рекомендуемые товары",
-            "opts": self.model._meta,
-            "form": form,
-            "current_products": current,
-            "recommendation_rows": rows,
-            "save_label": "Сохранить рекомендации",
-        }
-        return self._render_recommendation_form(request, context)
-
-    def _render_recommendation_form(self, request, context):
-        from django.template.response import TemplateResponse
-
-        return TemplateResponse(request, self.change_list_template, context)
 
 
 @admin.register(ConsentRevision)

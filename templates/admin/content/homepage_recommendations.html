@@ -1,30 +1,38 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
 
 {% block content %}
   <div class="backoffice-dashboard">
-    <header class="backoffice-page-intro">
-      <h1>{{ title }}</h1>
-      <p>Выберите до двух разных опубликованных товаров для секции «Рекомендуемые товары» на главной странице. Если ранее выбранный товар скрыт, он останется в этом поле, но на сайте показываться не будет.</p>
-    </header>
-    {% if messages %}
-      <ul class="messagelist">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>
-    {% endif %}
-    {% if form %}
+    <header class="backoffice-page-intro"><h1>{{ title }}</h1></header>
+    {% if can_edit %}
       <form method="post" class="backoffice-card">
         {% csrf_token %}
-        {% if form.non_field_errors %}<div class="errornote">{{ form.non_field_errors }}</div>{% endif %}
-        {% for field in form %}
-          <div class="form-row{% if field.errors %} errors{% endif %}">
-            {{ field.label_tag }}
-            {{ field }}
-            {% for error in field.errors %}<p class="errornote">{{ error }}</p>{% endfor %}
-          </div>
-        {% endfor %}
-        <div class="submit-row"><button class="button button-primary" type="submit">{{ save_label }}</button></div>
+        <div class="form-row">
+          {{ form.product.label_tag }} {{ form.product }}
+          {{ form.product.errors }}
+        </div>
+        <div class="submit-row">
+          <button type="submit" class="button button-primary" name="action" value="add">Добавить в хиты продаж</button>
+        </div>
       </form>
-    {% else %}
-      <div class="backoffice-card" role="status">Рекомендуемые товары сохранены.</div>
     {% endif %}
+    <section class="backoffice-card">
+      <h2>Выбранные товары ({{ selected|length }})</h2>
+      <ul class="backoffice-dashboard-list">
+        {% for product in selected %}
+          <li>
+            {{ product.name }} {% if not product.is_published or product.integration_block_reason %}<small>Скрыт на сайте</small>{% endif %}
+            {% if can_edit %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="product" value="{{ product.pk }}">
+                <button type="submit" class="button button-secondary" name="action" value="remove" aria-label="Убрать из хитов продаж: {{ product.name }}">Убрать из хитов</button>
+              </form>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li>Хиты продаж пока не выбраны.</li>
+        {% endfor %}
+      </ul>
+    </section>
   </div>
 {% endblock %}

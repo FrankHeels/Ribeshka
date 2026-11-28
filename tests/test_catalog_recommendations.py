@@ -1,12 +1,15 @@
 """Homepage recommendations follow the slots selected by the owner."""
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
 from catalog.admin import ProductAdminForm
 from catalog.models import Category, Product
 from content.models import HomepageRecommendation
+from tests.backoffice_helpers import login_verified_admin
 
 
 class CatalogRecommendationTests(TestCase):
@@ -78,9 +81,43 @@ class CatalogRecommendationTests(TestCase):
         HomepageRecommendation.objects.update(product=None)
         response = self.client.get(reverse("home"))
         self.assertContains(response, self.category.name)
-        self.assertContains(response, "Пока нет рекомендаций.")
+        self.assertContains(response, "Хиты продаж пока не выбраны.")
         self.assertNotContains(response, "Готовим каталог к публикации.")
 
     def test_product_form_does_not_offer_a_second_selection_of_hits(self):
         form = ProductAdminForm(instance=self.selected)
         self.assertNotIn("is_popular", form.fields)
+
+    def test_owner_adds_third_hit_and_removes_all_without_removing_products(self):
+        owner = get_user_model().objects.create_user("hits-owner", is_staff=True)
+        owner.user_permissions.add(Permission.objects.get(codename="change_homepagerecommendation"))
+        login_verified_admin(self.client, owner)
+        editor = reverse("admin:content_homepagerecommendation_changelist")
+        self.assertContains(self.client.get(editor), "Выбранные товары (2)")
+        for rejected in (self.hidden, self.blocked, self.selected):
+            response = self.client.post(editor, {"action": "add", "product": rejected.pk})
+            self.assertTrue(response.context["form"].errors)
+        self.assertRedirects(self.client.post(editor, {"action": "add", "product": self.legacy_hit.pk}), editor)
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, '<article class="product-card">', count=3)
+        self.assertContains(home, "Хиты продаж")
+        self.assertEqual(home.context["featured_products"], [self.selected, self.second, self.legacy_hit])
+        self.legacy_hit.save()  # A previously loaded product cannot overwrite the editor's choice.
+        self.assertTrue(Product.objects.get(pk=self.legacy_hit.pk).homepage_bestseller)
+        Product.objects.filter(pk=self.second.pk).update(is_published=False)
+        self.assertContains(self.client.get(editor), "Скрыт на сайте")
+        for product in (self.second, self.selected, self.legacy_hit):
+            self.assertRedirects(self.client.post(editor, {"action": "remove", "product": product.pk}), editor)
+            self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+        self.assertContains(self.client.get(reverse("home")), "Хиты продаж пока не выбраны.")
+        self.assertRedirects(self.client.post(editor, {"action": "add", "product": self.selected.pk}), editor)
+        self.assertEqual(self.client.get(reverse("home")).context["featured_products"], [self.selected])
+
+    def test_read_only_admin_cannot_change_hits(self):
+        viewer = get_user_model().objects.create_user("hits-viewer", is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_homepagerecommendation"))
+        login_verified_admin(self.client, viewer)
+        editor = reverse("admin:content_homepagerecommendation_changelist")
+        self.assertNotContains(self.client.get(editor), "Добавить в хиты продаж")
+        self.assertEqual(self.client.post(editor, {"action": "remove", "product": self.selected.pk}).status_code, 403)
+        self.assertEqual(self.client.get(reverse("home")).context["featured_products"], [self.selected, self.second])
