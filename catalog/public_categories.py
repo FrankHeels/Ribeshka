@@ -27,6 +27,10 @@ def public_categories(*, top_level=False):
     return categories.order_by("display_order", "name", "pk")
 
 
+def public_smoking_categories():
+    return public_categories().filter(slug__in=SMOKED_CHILD_SLUGS)
+
+
 def category_breadcrumbs(category, *, link_current=False):
     breadcrumbs = []
     if category.slug in SMOKED_CHILD_SLUGS:

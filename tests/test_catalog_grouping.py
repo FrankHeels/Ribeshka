@@ -59,7 +59,7 @@ class CatalogGroupingTests(TestCase):
             [self.category_url(category) for category in (self.smoked, self.dried, self.frozen)],
         )
 
-    def test_desktop_and_mobile_menus_expose_three_root_categories(self):
+    def test_desktop_and_mobile_menus_nest_the_smoking_categories(self):
         for path in (reverse("home"), self.category_url(self.cold)):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
@@ -68,7 +68,20 @@ class CatalogGroupingTests(TestCase):
                     menu = self.page_fragment(response, "nav", "aria-label", label)
                     self.assertEqual(
                         self.category_links(menu),
-                        [self.category_url(category) for category in (self.smoked, self.dried, self.frozen)],
+                        [
+                            self.category_url(category)
+                            for category in (self.smoked, self.cold, self.hot, self.dried, self.frozen)
+                        ],
+                    )
+                    smoking_list = re.search(
+                        rf'<li>\s*<a href="{re.escape(self.category_url(self.smoked))}"[^>]*>'
+                        rf'[^<]+</a>\s*<ul\b[^>]*>(.*?)</ul>\s*</li>',
+                        menu, re.DOTALL,
+                    )
+                    self.assertIsNotNone(smoking_list)
+                    self.assertEqual(
+                        self.category_links(smoking_list.group(1)),
+                        [self.category_url(self.cold), self.category_url(self.hot)],
                     )
 
     def test_smoked_category_lists_own_and_child_public_products(self):
@@ -177,6 +190,9 @@ class CatalogGroupingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, f'href="{self.category_url(self.hot)}"')
         self.assertContains(response, f'href="{self.category_url(self.cold)}"')
+        menu = self.page_fragment(response, "nav", "aria-label", "Мобильная навигация")
+        self.assertIn(self.category_url(self.cold), self.category_links(menu))
+        self.assertNotIn(self.category_url(self.hot), self.category_links(menu))
         self.assertEqual(self.client.get(self.category_url(self.hot)).status_code, 404)
 
     def test_other_public_category_keeps_its_own_entry_and_page(self):

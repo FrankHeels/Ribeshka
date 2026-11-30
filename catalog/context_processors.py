@@ -1,4 +1,4 @@
-from .public_categories import public_categories
+from .public_categories import SMOKED_CATEGORY_SLUG, public_categories, public_smoking_categories
 
 
 def navigation_categories(request):
@@ -8,4 +8,8 @@ def navigation_categories(request):
         if request.path_info.startswith("/admin/") or request.path_info == "/sitemap.xml":
             return {}
         categories = public_categories(top_level=True)
-    return {"navigation_categories": categories}
+    return {
+        "navigation_categories": categories,
+        "smoked_category_slug": SMOKED_CATEGORY_SLUG,
+        "smoking_navigation_categories": public_smoking_categories(),
+    }

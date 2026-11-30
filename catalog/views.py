@@ -11,6 +11,7 @@ from .public_categories import (
     category_breadcrumbs,
     product_breadcrumbs,
     public_categories,
+    public_smoking_categories,
 )
 
 
@@ -32,7 +33,7 @@ def category(request, slug):
     child_categories = []
     if category_obj.slug == SMOKED_CATEGORY_SLUG:
         category_slugs += SMOKED_CHILD_SLUGS
-        child_categories = public_categories().filter(slug__in=SMOKED_CHILD_SLUGS)
+        child_categories = public_smoking_categories()
     queryset = _published_products().filter(category__slug__in=category_slugs)
     queryset = queryset.order_by("display_order", "name", "pk")
     page_obj, products = _page_products(request, queryset)

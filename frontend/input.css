@@ -81,6 +81,8 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .assortment-menu-panel a:hover, .assortment-menu-panel a:focus-visible { background: var(--tint-hover); color: var(--color-brass); }
 .assortment-menu-panel .assortment-menu-all { margin-bottom: .25rem; border-bottom: 1px solid var(--color-line); color: var(--color-brass); }
 .assortment-menu-panel ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.assortment-menu-panel .assortment-menu-children { margin-inline-start: .75rem; padding-inline-start: .5rem; border-inline-start: 1px solid var(--color-line); }
+.assortment-menu-panel a[aria-current="page"] { color: var(--color-brass); }
 .assortment-menu-panel p { margin: 0; padding: .75rem; color: var(--color-text-muted); font-size: var(--text-small); }
 @keyframes assortment-reveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 @media (min-width: 1101px) and (hover: hover) and (pointer: fine) {
