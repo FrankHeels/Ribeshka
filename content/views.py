@@ -5,7 +5,8 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
-from catalog.models import Category, Product
+from catalog.models import Product
+from catalog.public_categories import SMOKED_CATEGORY_SLUG, SMOKED_CHILD_SLUGS, public_categories
 from .legal_documents import LEGAL_DOCUMENTS, render_legal_document
 from .contact_location import CONTACT_LOCATION
 from .models import ConsentRevision, ContentPage
@@ -39,10 +40,7 @@ def home(request):
     page = ContentPage.objects.filter(key=ContentPage.Key.HOME).first()
     published_products = Product.objects.published().select_related("category").prefetch_related("images")
     categories = (
-        Category.objects.filter(products__is_published=True, products__integration_block_reason="")
-        .order_by("display_order", "name", "pk")
-        .distinct()
-        .prefetch_related(
+        public_categories(top_level=True).prefetch_related(
             Prefetch(
                 "products",
                 queryset=published_products.order_by("display_order", "name", "pk"),
@@ -50,6 +48,17 @@ def home(request):
             )
         )
     )
+    for category in categories:
+        category.sample_product = category.published_products[0] if category.published_products else None
+        if category.slug == SMOKED_CATEGORY_SLUG and not category.image and (
+            category.sample_product is None or not category.sample_product.primary_photo
+        ):
+            category.sample_product = (
+                published_products.filter(category__slug__in=SMOKED_CHILD_SLUGS, images__isnull=False)
+                .order_by("display_order", "name", "pk")
+                .distinct()
+                .first()
+            )
     request.navigation_categories = categories
     featured_products = list(published_products.homepage_bestsellers())
     catalog_ready = Product.objects.published().exists()
@@ -69,7 +78,7 @@ def home(request):
             "featured_products": featured_products,
             "catalog_ready": catalog_ready,
             "hero_values": (
-                ("img/quality-raw-material.svg", "Сырье высочайшего качества"),
+                ("img/quality-raw-material.svg", "Сырьё высочайшего класса"),
                 ("img/own-production.svg", "Собственное производство"),
                 ("img/modern-standards.svg", "Новейшие стандарты"),
             ),
@@ -243,7 +252,7 @@ def sitemap(request):
     ]
     locations.extend(
         request.build_absolute_uri(reverse("catalog:category", args=(slug,)))
-        for slug in Category.objects.filter(products__is_published=True, products__integration_block_reason="")
+        for slug in public_categories()
         .order_by()
         .values_list("slug", flat=True)
         .distinct()

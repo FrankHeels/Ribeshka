@@ -5,7 +5,7 @@
 | Маршрут | Текущее поведение | Где менять требования |
 |---|---|---|
 | `/` | Главная: hero, открытые категории, подборка «Хиты продаж», информация о компании, шаги заявки, получение и контакты | [`../frontend/frontend-contract.md`](../frontend/frontend-contract.md), `content.views.home`, `templates/home.html` |
-| `/catalog/categories/<slug>/` | Открытая категория, до 12 товаров на странице | `catalog.views.category`, `templates/catalog/category.html` |
+| `/catalog/categories/<slug>/` | Открытая категория, до 12 товаров на странице. «Копчёная рыба» включает горячее и холодное копчение и ведёт на их отдельные страницы | `catalog.public_categories`, `catalog.views.category`, `templates/catalog/category.html` |
 | `/catalog/products/<slug>/` | Карточка опубликованного товара и выбор желаемого веса | [`cart.md`](cart.md), `catalog.views.product`, `templates/catalog/product.html` |
 | `/cart/` | Сессионная корзина и розничная форма заявки; страница закрыта для индексации и кэширования | [`cart.md`](cart.md), [`public-forms.md`](public-forms.md), [`../frontend/frontend-contract.md`](../frontend/frontend-contract.md) |
 | `/checkout/` | GET перенаправляет к форме в корзине; POST — совместимый путь отправки розничной заявки | [`public-forms.md`](public-forms.md), `orders.views.checkout` |
@@ -18,7 +18,7 @@
 
 Отдельной публичной страницы `/catalog/` нет. `templates/catalog/index.html` не привязан к маршруту и не подтверждает работающий сценарий. Список категорий и товаров формируется на маршрутах категорий и товаров.
 
-В sitemap входят главная, оптовая форма, about/delivery/contacts, опубликованные категории с доступными товарами и опубликованные товары. Юридические страницы и страницы результата исключены. Маршруты и фильтры заданы в [`fishsite/urls.py`](../../fishsite/urls.py), [`catalog/urls.py`](../../catalog/urls.py), [`content/urls.py`](../../content/urls.py), [`orders/urls.py`](../../orders/urls.py), [`inquiries/urls.py`](../../inquiries/urls.py); состав sitemap — в [`content/views.py`](../../content/views.py).
+В sitemap входят главная, оптовая форма, about/delivery/contacts, категории с доступными товарами, «Копчёная рыба» при наличии товаров в любом из её разделов и опубликованные товары. Юридические страницы и страницы результата исключены. Маршруты и фильтры заданы в [`fishsite/urls.py`](../../fishsite/urls.py), [`catalog/urls.py`](../../catalog/urls.py), [`content/urls.py`](../../content/urls.py), [`orders/urls.py`](../../orders/urls.py), [`inquiries/urls.py`](../../inquiries/urls.py); состав sitemap — в [`content/views.py`](../../content/views.py).
 
 `/robots.txt` доступен через GET/HEAD как UTF-8 `text/plain`: разрешает обход сайта и указывает абсолютный адрес `/sitemap.xml`. Ограничения индексации корзины, юридических страниц и результатов заявок задаются их `noindex`, а не запретом обхода.
 

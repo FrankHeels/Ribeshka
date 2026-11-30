@@ -3,6 +3,11 @@
   <header class="page-heading">
     <h1>{{ category.name }}</h1>
   </header>
+  {% if child_categories %}
+    <nav aria-label="Виды копчения">
+      {% include "partials/category-list.html" with categories=child_categories %}
+    </nav>
+  {% endif %}
   {% if catalog_error %}<div class="notice notice-error" role="alert">{{ catalog_error }}</div>{% endif %}
   {% if products %}
     <div class="product-grid">{% for product in products %}{% include "partials/product-card.html" with product=product %}{% endfor %}</div>
