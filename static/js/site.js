@@ -95,22 +95,50 @@
 
   menus.forEach((menu) => {
     const summary = menu.querySelector("summary");
+    const mobileMenu = menu.closest(".mobile-menu");
+    const branch = menu.querySelector(".assortment-menu-branch");
+    const disclosure = branch?.querySelector("details");
     let closeTimer;
 
+    if (disclosure) {
+      branch.addEventListener("mouseenter", () => {
+        if (desktopHover.matches && !mobileMenu) disclosure.open = true;
+      });
+      branch.addEventListener("mouseleave", () => {
+        if (desktopHover.matches && !mobileMenu && !branch.querySelector(":focus-visible")) {
+          disclosure.open = false;
+        }
+      });
+      branch.addEventListener("focusout", (event) => {
+        if (desktopHover.matches && !mobileMenu && !branch.contains(event.relatedTarget) && !branch.matches(":hover")) {
+          disclosure.open = false;
+        }
+      });
+      menu.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !disclosure.open) return;
+        event.stopPropagation();
+        disclosure.open = false;
+        disclosure.querySelector("summary").focus();
+      });
+    }
+    mobileMenu?.addEventListener("toggle", () => {
+      if (!mobileMenu.open) menu.open = false;
+    });
+
     menu.addEventListener("mouseenter", () => {
-      if (!desktopHover.matches || menu.closest(".mobile-menu")) return;
+      if (!desktopHover.matches || mobileMenu) return;
       window.clearTimeout(closeTimer);
       menu.open = true;
     });
     menu.addEventListener("mouseleave", () => {
-      if (!desktopHover.matches || menu.closest(".mobile-menu")) return;
+      if (!desktopHover.matches || mobileMenu) return;
       window.clearTimeout(closeTimer);
       closeTimer = window.setTimeout(() => {
         if (!menu.matches(":hover") && !menu.querySelector(":focus-visible")) menu.open = false;
       }, 200);
     });
     summary.addEventListener("click", (event) => {
-      if (!desktopHover.matches || menu.closest(".mobile-menu") || event.detail === 0) return;
+      if (!desktopHover.matches || mobileMenu || event.detail === 0) return;
       event.preventDefault();
       menu.open = true;
     });
@@ -120,6 +148,8 @@
         menus.forEach((other) => {
           if (other !== menu) other.open = false;
         });
+      } else if (disclosure) {
+        disclosure.open = false;
       }
     });
     menu.addEventListener("focusout", (event) => {

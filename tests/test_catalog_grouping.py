@@ -74,13 +74,15 @@ class CatalogGroupingTests(TestCase):
                         ],
                     )
                     smoking_list = re.search(
-                        rf'<li>\s*<a href="{re.escape(self.category_url(self.smoked))}"[^>]*>'
-                        rf'[^<]+</a>\s*<ul\b[^>]*>(.*?)</ul>\s*</li>',
+                        rf'<li[^>]*>\s*<a href="{re.escape(self.category_url(self.smoked))}"[^>]*>'
+                        r'[^<]+</a>\s*<details\b([^>]*)>\s*<summary\b[^>]*>.*?</summary>'
+                        r'\s*<ul\b[^>]*>(.*?)</ul>\s*</details>\s*</li>',
                         menu, re.DOTALL,
                     )
                     self.assertIsNotNone(smoking_list)
+                    self.assertNotRegex(smoking_list.group(1), r"\bopen\b")
                     self.assertEqual(
-                        self.category_links(smoking_list.group(1)),
+                        self.category_links(smoking_list.group(2)),
                         [self.category_url(self.cold), self.category_url(self.hot)],
                     )
 

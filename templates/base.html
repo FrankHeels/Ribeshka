@@ -14,7 +14,7 @@
     <link rel="icon" type="image/png" href="{% static 'img/brand-logo.png' %}">
     <link rel="preload" href="{% static 'fonts/lora-normal-cyrillic.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'fonts/manrope-normal-cyrillic.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-11-30-assortment-menu">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-11-30-smoking-disclosure">
     {% block extra_head %}{% endblock %}
   </head>
   <body class="site-body {% block body_class %}{% endblock %}">
@@ -83,7 +83,7 @@
       </div>
       <div class="page-width footer-bottom"><span>Калининградская рыбёшка</span>{% if site_settings.footer_notice %}<span>{{ site_settings.footer_notice }}</span>{% else %}<span>Заявка не является оплатой на сайте.</span>{% endif %}</div>
     </footer>
-    <script src="{% static 'js/site.js' %}?v=2026-10-11-1" defer></script>
+    <script src="{% static 'js/site.js' %}?v=2026-11-30-smoking-disclosure" defer></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>
