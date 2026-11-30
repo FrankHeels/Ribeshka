@@ -7,7 +7,11 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connections, transaction
 from django.utils import timezone
 
-from content.consent_revisions import get_consent_revision, get_current_consent_revision
+from content.consent_revisions import (
+    get_consent_revision,
+    get_current_consent_revision,
+    get_form_consent_revision,
+)
 from integrations.public_forms import (
     acquire_advisory_transaction_lock,
     consume_public_form_rate_limit,
@@ -75,7 +79,7 @@ def submit_wholesale_inquiry(request, cleaned_data, claim, *, using="default"):
         if existing is not None:
             return InquirySubmissionResult("existing", existing)
 
-        revision = get_consent_revision(claim.get("consent_revision_id"), using=using)
+        revision = get_form_consent_revision(claim.get("consent_revision_id"), using=using)
         if revision is None:
             raise ValidationError({"privacy_consent_revision": "Редакция согласия больше недоступна."})
 

@@ -172,6 +172,7 @@ def _legal_navigation(current_key):
             "current": key == current_key,
         }
         for key, document in LEGAL_DOCUMENTS.items()
+        if key != "metrica" or current_key == "metrica"
     ]
 
 

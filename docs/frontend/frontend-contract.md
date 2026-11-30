@@ -60,15 +60,15 @@ Sources: [`content/views.py`](../../content/views.py), [`catalog/views.py`](../.
 ## Information pages and maps
 
 - About and delivery render the corresponding editable content-page body once, with paragraph formatting and escaping, as their introduction. If it is empty, an authored introduction replaces the generic pending-materials notice. Fixed editorial sections remain available alongside that introduction: about describes the assortment, quality and personal service with one thematic fish image; delivery explains weekday courier delivery and self-pickup by agreement. The image illustrates the product theme and is not presented as a photograph of the company's premises.
-- The contacts page renders configured primary phone, email, site links, hours, and address. Its map uses the separately configured fixed contact location below those details; keep address and external map links available if the embed fails.
+- The contacts page renders configured primary phone, email, site links, hours, and address, plus the seller's registration details and postal and email channels for claims. Its map uses the separately configured fixed contact location below those details. Keep the address and external map links available if the embed fails.
 - The delivery page places its map after the text. Keep the static zone legend and textual fallback when the map is unavailable. Delivery terms and indicative prices are in [`../wiki/mvp-scope.md`](../wiki/mvp-scope.md#бизнес-правила); map behavior and provenance are in [`delivery-map.md`](delivery-map.md).
 
 ## Legal pages
 
 - Legal bodies come from the allowlisted Markdown files in `docs/legal/`. Their content is runtime text: do not edit or normalize those files during Wiki maintenance. The renderer escapes raw HTML, rewrites known local legal links, and supports semantic tables with a keyboard-focusable narrow-screen wrapper.
-- The legal template displays the “Проект документа” notice on ordinary and archived-revision pages. Archived consent content is preserved separately with its identifier, timestamp, and SHA-256; do not imply that this notice or the archived route constitutes legal approval.
-- Consent form links resolve to the exact archived revision used by the submission flow. The privacy policy is a separate informational link. The Metrica consent page is legal text only; it does not establish that a counter, banner, cookie preference, or tracker is implemented. Yandex Maps is a separate feature.
-- Legal pages currently use `noindex, nofollow` and are excluded from the sitemap. Filling in the Markdown alone does not remove the project notice, robots directive, or sitemap exclusion. After the text is approved, update the renderer/view metadata, template notice, and sitemap deliberately.
+- The legal template labels texts with unfilled fields, chiefly historical archived drafts. The archived consent remains available with its identifier, timestamp and SHA-256.
+- Consent form links resolve to the exact archived revision used by the submission flow. The privacy policy is a separate informational link. The inactive Metrica route explains the service status and is omitted from the shared legal navigation. The policy separately describes the active Yandex Maps embeds.
+- Legal pages use `noindex, nofollow` and are excluded from the sitemap. The current policy and form consent are linked from the public layout.
 
 ## Visual implementation
 

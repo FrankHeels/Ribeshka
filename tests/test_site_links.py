@@ -64,8 +64,9 @@ class SiteLinksTests(TestCase):
             for path in ("/#assortment", "/about/", "/delivery/", "/contacts/"):
                 self.assertIn(f'href="{path}"', left)
             self.assertNotIn('/wholesale/', footer)
-            for path in ("/privacy/", "/personal-data-consent/", "/yandex-metrica-consent/"):
+            for path in ("/privacy/", "/personal-data-consent/"):
                 self.assertIn(f'href="{path}"', right)
+            self.assertNotIn('/yandex-metrica-consent/', right)
             header = html.split('<header class="site-header">', 1)[1].split('</header>', 1)[0]
             self.assertIn('>Опт</a>', header)
             self.assertNotIn('Оптовый запрос', header)

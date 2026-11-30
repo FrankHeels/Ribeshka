@@ -279,6 +279,26 @@ class PrimaryRequestWorkflowTests(TestCase):
         self.assertNotContains(archived_page, "Новый текст после изменения Markdown.")
         self.assertNotEqual(self.revision_id(new_page.context["submission"]), old_revision_id)
 
+    def test_retail_and_wholesale_require_fresh_consent_for_legacy_draft(self):
+        draft = ConsentRevision.objects.create(text="# Согласие\n\nОператор {{OPERATOR_FULL_NAME}}.")
+        self.add(self.client)
+        for route, source, make_data, request_model in (
+            ("orders:cart", "orders.services.retail", self.retail_data, Order),
+            ("inquiries:wholesale", "inquiries.services", self.wholesale_data, Inquiry),
+        ):
+            with self.subTest(route=route):
+                url = reverse(route)
+                with patch(f"{source}.get_current_consent_revision", return_value=draft):
+                    old_submission = self.submission(self.client, url)
+                response = self.client.post(url, make_data(old_submission))
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(response.context["values"]["consent"])
+                self.assertNotEqual(self.revision_id(response.context["submission"]), draft.revision_id)
+                self.assertFalse(request_model.objects.filter(submission_key=old_submission["submission_key"]).exists())
+        historical = self.client.get(reverse("content:consent_revision", args=(draft.revision_id,)))
+        self.assertContains(historical, "Проект документа")
+        self.assertContains(historical, "{{OPERATOR_FULL_NAME}}")
+
     # Два подписанных оптовых токена проверяют отсутствие ID редакции и
     # неизвестный ID: каждый POST получает 400, не создаёт Inquiry и возвращает
     # новую форму с новым ключом и незаполненным согласием.
