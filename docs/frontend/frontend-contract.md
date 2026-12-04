@@ -60,7 +60,7 @@ Sources: [`content/views.py`](../../content/views.py), [`catalog/views.py`](../.
 ## Information pages and maps
 
 - About and delivery render the corresponding editable content-page body once, with paragraph formatting and escaping, as their introduction. If it is empty, an authored introduction replaces the generic pending-materials notice. Fixed editorial sections remain available alongside that introduction: about describes the assortment, quality and personal service with one thematic fish image; delivery explains weekday courier delivery and self-pickup by agreement. The image illustrates the product theme and is not presented as a photograph of the company's premises.
-- The contacts page renders configured primary phone, email, site links, hours, and address, plus the seller's registration details and postal and email channels for claims. Its map uses the separately configured fixed contact location below those details. Keep the address and external map links available if the embed fails.
+- The contacts page renders configured primary phone, email, site links, hours, and address. The seller panel below the social links groups the seller's registration details and the postal and email channels for claims. The registration details stack when the panel is narrow. The map uses the separately configured fixed contact location. Keep the address and external map links available if the embed fails.
 - The delivery page places its map after the text. Keep the static zone legend and textual fallback when the map is unavailable. Delivery terms and indicative prices are in [`../wiki/mvp-scope.md`](../wiki/mvp-scope.md#бизнес-правила); map behavior and provenance are in [`delivery-map.md`](delivery-map.md).
 
 ## Legal pages

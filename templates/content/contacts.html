@@ -35,11 +35,27 @@
     </div>
     {% include "partials/site-links.html" %}
     {% if not site_settings.phone_primary and not site_settings.email and not site_settings.address and not site_settings.opening_hours and not site_links %}<p class="contacts-empty">{{ content_notice }}</p>{% endif %}
-    <section aria-labelledby="seller-details-title">
+    <section class="seller-details" aria-labelledby="seller-details-title">
       <h3 id="seller-details-title">Сведения о продавце</h3>
-      <p>Индивидуальный предприниматель Доменя Дмитрий Ростиславович<br>ИНН 391300026536<br>ОГРНИП 323390000050196</p>
-      <p>Обращения и претензии по почте принимаются по адресу 238340, Калининградская область, г.о. Светловский, г. Светлый, б-р Нахимова, д. 1.</p>
-      <p>Претензию можно направить в свободной форме на <a href="mailto:domenia@list.ru">domenia@list.ru</a> или письмом по указанному адресу. Укажите требование и адрес электронной почты или почтовый адрес для ответа.</p>
+      <p class="seller-name">Индивидуальный предприниматель Доменя Дмитрий Ростиславович</p>
+      <dl class="seller-registration">
+        <div><dt>ИНН</dt><dd>391300026536</dd></div>
+        <div><dt>ОГРНИП</dt><dd>323390000050196</dd></div>
+      </dl>
+      <div class="seller-claims">
+        <h4>Обращения и претензии</h4>
+        <dl class="seller-claims-channels">
+          <div>
+            <dt>Электронная почта</dt>
+            <dd><a href="mailto:domenia@list.ru">domenia@list.ru</a></dd>
+          </div>
+          <div>
+            <dt>Почтовый адрес</dt>
+            <dd>238340, Калининградская область, г.о. Светловский, г. Светлый, б-р Нахимова, д. 1</dd>
+          </div>
+        </dl>
+        <p class="seller-claims-note">Претензию можно отправить в свободной форме. Укажите требование и адрес электронной почты или почтовый адрес для ответа.</p>
+      </div>
     </section>
   </section>
   <section class="contact-map-section cream-panel" aria-labelledby="contact-map-title" data-contact-map>

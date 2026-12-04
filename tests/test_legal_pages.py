@@ -77,7 +77,8 @@ class LegalPageTests(TestCase):
     def test_contacts_publish_seller_details_separately_from_visit_address(self):
         response = self.client.get("/contacts/")
         self.assertContains(response, "Доменя Дмитрий Ростиславович")
-        self.assertContains(response, "ОГРНИП 323390000050196")
+        self.assertContains(response, "<dt>ИНН</dt><dd>391300026536</dd>", html=True)
+        self.assertContains(response, "<dt>ОГРНИП</dt><dd>323390000050196</dd>", html=True)
         self.assertContains(response, "б-р Нахимова, д. 1")
         self.assertContains(response, "г. Гурьевск, ул. Каштановая, 1Б")
         self.assertContains(response, 'href="mailto:domenia@list.ru"')
