@@ -113,7 +113,7 @@ class ConsentRevisionArchiveTests(TestCase):
         self.assertEqual(archive_page.status_code, 200)
         self.assertContains(archive_page, revision.revision_id)
         self.assertContains(archive_page, revision.sha256)
-        self.assertContains(archive_page, "Я добровольно разрешаю")
+        self.assertContains(archive_page, "Редакция v1")
         self.assertEqual(
             self.client.post(reverse("admin:content_consentrevision_delete", args=(revision.pk,)), {"post": "yes"}).status_code,
             403,

@@ -36,7 +36,7 @@ def validate_added(source):
     tree = ast.parse(source)
     classes = []
     for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and node.module == "django" and all(
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "django.db" and all(
             alias.name in {"migrations", "models"} and alias.asname is None for alias in node.names
         ):
             continue
@@ -94,7 +94,7 @@ def validate_added(source):
             raise UnsafeMigration(f"Unsupported operation: {kind}")
 
 
-def check_changes(changes, read, ledger=None):
+def check_changes(changes, read, ledger=None, *, preapplied=None):
     """changes is [(added|modified|removed, path)]; return content hashes."""
     hashes = {}
     for status, path in changes:
@@ -106,7 +106,10 @@ def check_changes(changes, read, ledger=None):
         digest = hashlib.sha256(source.encode()).hexdigest()
         if ledger and path in ledger and ledger[path] != digest:
             raise UnsafeMigration(f"Previously applied migration name reused: {path}")
-        if not path.endswith("/__init__.py"):
+        if preapplied and path in preapplied:
+            if preapplied[path] != digest:
+                raise UnsafeMigration(f"Preapplied migration content changed: {path}")
+        elif not path.endswith("/__init__.py"):
             validate_added(source)
         elif source.strip():
             raise UnsafeMigration("Migration package initializer must be empty")
@@ -114,11 +117,15 @@ def check_changes(changes, read, ledger=None):
     return hashes
 
 
-def check_git(base, head="HEAD"):
+def check_git(base, head="HEAD", *, preapplied=None):
     raw = subprocess.check_output(["git", "diff", "--no-renames", "--name-status", base, head], text=True)
     statuses = {"A": "added", "M": "modified", "D": "removed"}
     changes = [(statuses.get(line.split("\t")[0], "modified"), line.split("\t")[1]) for line in raw.splitlines()]
-    return check_changes(changes, lambda path: subprocess.check_output(["git", "show", f"{head}:{path}"], text=True))
+    return check_changes(
+        changes,
+        lambda path: subprocess.check_output(["git", "show", f"{head}:{path}"]).decode("utf-8"),
+        preapplied=preapplied,
+    )
 
 
 if __name__ == "__main__":

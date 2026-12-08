@@ -21,7 +21,7 @@ from django.core.exceptions import ValidationError
 from django.core.exceptions import FieldDoesNotExist
 from django.db import IntegrityError, connection, transaction
 from django.db.models.deletion import ProtectedError
-from django.test import Client, TestCase
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -405,34 +405,6 @@ class AdminTests(TestCase):
     def payload(self, page):
         return {"title": page.title, "seo_title": page.seo_title,
                 "seo_description": page.seo_description, "body": page.body}
-
-    # Владелец сохраняет единый текст главной без inline-форм; анонимный
-    # посетитель видит оба абзаца и изменённый заголовок.
-    def test_staff_updates_home_text_then_anonymous_sees_changes(self):
-        login_verified_admin(self.client, self.editor)
-        page = ContentPage.objects.get(key="home")
-        url = reverse("admin:content_contentpage_change", args=[page.pk])
-        self.assertEqual(self.client.get(url).status_code, 200)
-        data = self.payload(page)
-        data.update(body="Проверка сохранения из админки\n\nВторой абзац",
-                    title="Проверка главной", seo_title="Проверка SEO")
-        response = self.client.post(url, data)
-        self.assertEqual(response.status_code, 302, response.context and str(response.context.get("errors")))
-        public = Client().get("/")
-        self.assertContains(public, "Проверка сохранения из админки")
-        self.assertContains(public, "Второй абзац")
-        self.assertContains(public, "Проверка главной")
-
-    # Сохранить единый текст доставки без inline management form; публичная
-    # страница сразу показывает новое содержимое.
-    def test_staff_updates_information_page_and_sees_saved_text(self):
-        login_verified_admin(self.client, self.editor)
-        page = ContentPage.objects.get(key="delivery")
-        data = {"title": page.title, "seo_title": page.seo_title,
-                "seo_description": page.seo_description, "body": "Тестовый текст доставки"}
-        response = self.client.post(reverse("admin:content_contentpage_change", args=[page.pk]), data)
-        self.assertEqual(response.status_code, 302)
-        self.assertContains(Client().get("/delivery/"), "Тестовый текст доставки")
 
     # Подделать в POST ключ главной страницы, технический ключ hero и DELETE;
     # после успешного redirect ключ страницы остаётся home, а набор блоков

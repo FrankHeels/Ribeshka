@@ -6,22 +6,19 @@
     {% include "partials/hero-photo.html" %}
     {% include "partials/breadcrumbs.html" %}
     <h1>Рыба для вашего бизнеса</h1>
-    <p>«Калининградская Рыбёшка» приглашает к оптовому сотрудничеству магазины, кафе и рестораны. Предлагаем качественную рыбную продукцию и выгодные условия, которые обсудим под задачи вашего бизнеса.</p>
+    <p>Подберём ассортимент и согласуем условия поставки для вашего магазина, кафе или ресторана.</p>
   </header>
   {% include "partials/request-steps.html" with wholesale=True %}
   {% include "partials/error-summary.html" %}
   <div class="wholesale-layout">
     <section class="wholesale-intro" aria-labelledby="wholesale-intro-title">
-      <h2 id="wholesale-intro-title">Хорошая рыба.<br>Понятные условия.</h2>
-      <p>Копчёная, вяленая и свежемороженая рыба поможет дополнить ассортимент вашего магазина или меню. Подскажем подходящие позиции и уделим внимание тому, что важно именно вам.</p>
-      <h3>Что будет после заявки</h3>
-      <p>Оставьте контакты — мы быстро свяжемся с вами, познакомим с актуальным оптовым прайс-листом и ответим на вопросы. Затем уточним нужный объём, наличие, стоимость и условия получения.</p>
-      <p>Начните с короткого знакомства. Вместе найдём удобный формат сотрудничества.</p>
+      <h2 id="wholesale-intro-title">Ассортимент для опта</h2>
+      <p>Подберём для вашего магазина или меню копчёную, вяленую и свежемороженую рыбу.</p>
       <a class="text-link" href="{% url 'home' %}#assortment">Познакомиться с ассортиментом</a>
     </section>
     <section class="form-panel wholesale-form cream-panel" aria-labelledby="wholesale-form-title">
       <h2 id="wholesale-form-title">Получить оптовый прайс-лист</h2>
-      <p class="wholesale-form-note">Укажите, как к вам обратиться и по какому номеру связаться. Прайс-лист и условия обсудим лично.</p>
+      <p class="wholesale-form-note">Оставьте контакты — мы быстро свяжемся с вами, познакомим с актуальным оптовым прайс-листом и ответим на вопросы. Затем уточним нужный объём, наличие, стоимость и условия получения.</p>
       <form class="stacked-form stacked-form-narrow" method="post" action="{% url 'inquiries:wholesale' %}">
         {% csrf_token %}
         <input type="hidden" name="submission_key" value="{{ submission.submission_key }}">

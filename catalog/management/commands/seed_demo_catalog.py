@@ -10,7 +10,7 @@ from catalog.models import Category, Product, ProductImage
 
 CATALOG = (
     {
-        "name": "Копченая рыба",
+        "name": "Копчёная рыба",
         "slug": "kopchenaya-ryba",
         "description": "Примеры рыбы горячего копчения для проверки каталога.",
         "products": (
@@ -30,7 +30,7 @@ CATALOG = (
         ),
     },
     {
-        "name": "Свежемороженная рыба",
+        "name": "Свежемороженая рыба",
         "slug": "svezhemorozhennaya-ryba",
         "description": "Примеры свежемороженой рыбы для проверки каталога.",
         "products": (

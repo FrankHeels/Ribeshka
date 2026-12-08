@@ -7,14 +7,12 @@
 {% block content %}
   <div class="backoffice-dashboard">
     <header class="backoffice-page-intro">
-      <p class="backoffice-eyebrow">FishSite</p>
-      <h1>Добро пожаловать в управление сайтом</h1>
-      <p>Здесь можно обновить каталог, тексты сайта и обработать поступившие заявки.</p>
+      <h1>Управление сайтом</h1>
     </header>
 
     <div class="backoffice-stat-grid">
-      {% if has_retail_access %}<a class="backoffice-stat-card" href="{% url 'admin:orders_order_changelist' %}"><span>Розничные заявки — всего</span><strong>{{ retail_count }}</strong></a>{% endif %}
-      {% if has_wholesale_access %}<a class="backoffice-stat-card" href="{% url 'admin:inquiries_inquiry_changelist' %}"><span>Оптовые запросы — всего</span><strong>{{ wholesale_count }}</strong></a>{% endif %}
+      {% if has_retail_access %}<a class="backoffice-stat-card" href="{% url 'admin:orders_order_changelist' %}"><span>Розничные заявки</span><strong>{{ retail_count }}</strong></a>{% endif %}
+      {% if has_wholesale_access %}<a class="backoffice-stat-card" href="{% url 'admin:inquiries_inquiry_changelist' %}"><span>Оптовые запросы</span><strong>{{ wholesale_count }}</strong></a>{% endif %}
       {% if has_catalog_access %}<a class="backoffice-stat-card" href="{% url 'admin:catalog_product_changelist' %}?photos=no"><span>Опубликованные товары без фото</span><strong>{{ published_products_without_photo }}</strong></a>{% endif %}
     </div>
 

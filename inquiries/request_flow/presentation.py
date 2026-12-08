@@ -31,7 +31,11 @@ def render_wholesale(
 ):
     context = {
         "page_title": "Оптовый запрос",
-        "meta_description": "Отдельная форма для запроса условий оптовой покупки.",
+        "seo_title": "Рыба оптом в Калининграде — Калининградская рыбёшка",
+        "meta_description": (
+            "Поставки рыбы для магазинов, кафе и ресторанов Калининграда. "
+            "Оставьте оптовую заявку, чтобы согласовать ассортимент, объём и условия поставки."
+        ),
         "meta_robots": "noindex, nofollow" if status >= 400 else "index, follow",
         "forms_enabled": True,
         "values": values or {},

@@ -11,6 +11,7 @@ class FishSiteAdminSite(AdminSiteOTPRequiredMixin, UnfoldAdminSite):
     index_template = "admin/index.html"
 
     def get_urls(self):
+        from .bestsellers import homepage_bestsellers
         from .views import preview_product
         from .moysklad_views import (
             moysklad_action, moysklad_candidate_action, moysklad_candidates,
@@ -18,6 +19,7 @@ class FishSiteAdminSite(AdminSiteOTPRequiredMixin, UnfoldAdminSite):
         )
 
         return [
+            path("content/homepagerecommendation/", self.admin_view(homepage_bestsellers), name="content_homepagerecommendation_changelist"),
             path("moysklad/", self.admin_view(moysklad_status), name="moysklad_status"),
             path("moysklad/technical/", self.admin_view(moysklad_technical), name="moysklad_technical"),
             path("moysklad/action/<str:action>/", self.admin_view(moysklad_action), name="moysklad_action"),

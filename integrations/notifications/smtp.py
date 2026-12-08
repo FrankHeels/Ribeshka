@@ -11,6 +11,7 @@ import ssl
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail import EmailMessage
+from django.core.mail.message import sanitize_address
 from django.core.validators import validate_email
 from django.template.loader import render_to_string
 
@@ -40,8 +41,23 @@ def _single_email(value, *, allow_display_name=False):
     return address
 
 
+def _send_request_copies(message):
+    # Django counts accepted messages, even when SMTP refuses one recipient.
+    # Inspect the envelope result so an accepted copy is never retried automatically
+    # just because the other mailbox refused it.
+    encoding = message.encoding or settings.DEFAULT_CHARSET
+    sender = sanitize_address(message.from_email, encoding)
+    recipients = [sanitize_address(address, encoding) for address in message.recipients()]
+    body = message.message().as_bytes(linesep="\r\n")
+    with message.get_connection() as backend:
+        refused = backend.connection.sendmail(sender, recipients, body)
+        if refused:
+            raise PermanentDeliveryError("smtp_partial_refusal")
+    return 1
+
+
 class SMTPNotificationBackend:
-    """Send one plain-text message to the single server-configured destination."""
+    """Send seller notifications, optionally copying requests to a second mailbox."""
 
     backend_name = "smtp"
 
@@ -86,6 +102,10 @@ class SMTPNotificationBackend:
         self.from_email = settings.DEFAULT_FROM_EMAIL
         self.sender_domain = sender.rsplit("@", 1)[1].lower()
         self.recipient = recipient
+        copy = settings.NOTIFICATION_REQUEST_COPY_EMAIL
+        self.request_copy = _single_email(copy) if copy else ""
+        if self.request_copy.casefold() == recipient.casefold():
+            self.request_copy = ""
         self.configuration_validated = True
 
     def send(self, notification, *, delivery_key):
@@ -108,15 +128,20 @@ class SMTPNotificationBackend:
 
         body = render_to_string(template_name, context)
         message_id = hashlib.sha256(delivery_key.encode("utf-8")).hexdigest()
+        copy_request = self.request_copy and notification.kind in {"retail", "wholesale"}
         message = EmailMessage(
             subject=subject,
             body=body,
             from_email=self.from_email,
-            to=[self.recipient],
+            to=[] if copy_request else [self.recipient],
+            bcc=[self.recipient, self.request_copy] if copy_request else [],
             headers={"Message-ID": f"<{message_id}@{self.sender_domain}>"},
         )
         try:
-            accepted_count = message.send(fail_silently=False)
+            if copy_request:
+                accepted_count = _send_request_copies(message)
+            else:
+                accepted_count = message.send(fail_silently=False)
         except smtplib.SMTPRecipientsRefused as exc:
             codes = [int(result[0]) for result in exc.recipients.values() if result and str(result[0]).isdigit()]
             if codes and all(400 <= code < 500 for code in codes):

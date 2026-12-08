@@ -2,7 +2,8 @@
 
 from django.db.models import prefetch_related_objects
 from django.shortcuts import render
-from django.urls import reverse
+
+from catalog.public_categories import product_breadcrumbs
 
 from .state import CART_ISSUES_MESSAGE, get_cart_state
 from ..services import retail_submission_fields
@@ -61,7 +62,7 @@ def render_cart(
             {
                 "page_title": "Корзина",
                 "meta_description": "Состав заявки на рыбную продукцию.",
-                "meta_robots": "noindex, nofollow" if status >= 400 else "index, follow",
+                "meta_robots": "noindex, nofollow",
                 "cart_items": items,
                 "cart_total": state.total,
                 "cart_weight": (
@@ -87,16 +88,6 @@ def render_cart(
     )
 
 
-def _product_breadcrumbs(product):
-    return [
-        {
-            "label": product.category.name,
-            "url": reverse("catalog:category", args=(product.category.slug,)),
-        },
-        {"label": product.name},
-    ]
-
-
 def _render_product_weight_error(request, product, form, state):
     return render(
         request,
@@ -112,7 +103,7 @@ def _render_product_weight_error(request, product, form, state):
             "initial_weight": form["weight"].value(),
             "cart_issues": state.has_issues,
             "cart_issues_message": CART_ISSUES_MESSAGE,
-            "breadcrumbs": _product_breadcrumbs(product),
+            "breadcrumbs": product_breadcrumbs(product),
         },
         status=400,
     )

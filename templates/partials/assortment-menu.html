@@ -3,13 +3,31 @@
   <div class="assortment-menu-panel">
     <a class="assortment-menu-all" href="{% url 'home' %}#assortment">Все категории</a>
     {% if navigation_categories %}
-      <ul>
+      <ul role="list">
         {% for category in navigation_categories %}
-          <li><a href="{% url 'catalog:category' category.slug %}">{{ category.name }}</a></li>
+          <li{% if category.slug == smoked_category_slug and smoking_navigation_categories %} class="assortment-menu-branch"{% endif %}>
+            {% url 'catalog:category' category.slug as category_url %}
+            <a href="{{ category_url }}"{% if request.path == category_url %} aria-current="page"{% endif %}>{{ category.name }}</a>
+            {% if category.slug == smoked_category_slug and smoking_navigation_categories %}
+              <details class="assortment-menu-disclosure">
+                <summary class="assortment-menu-toggle" aria-label="Виды копчения">
+                  <span class="assortment-chevron" aria-hidden="true"></span>
+                </summary>
+                <ul class="assortment-menu-children" role="list">
+                  {% for child in smoking_navigation_categories %}
+                    <li>
+                      {% url 'catalog:category' child.slug as child_url %}
+                      <a href="{{ child_url }}"{% if request.path == child_url %} aria-current="page"{% endif %}>{{ child.name }}</a>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </details>
+            {% endif %}
+          </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p>Опубликованные категории появятся здесь.</p>
+      <p>Категорий пока нет.</p>
     {% endif %}
   </div>
 </details>

@@ -105,12 +105,19 @@ def _check_candidate(source, config):
 
 @transaction.atomic
 def upsert_product(data, config=None, *, task=None):
-    """Refresh source metadata without replacing any editorial product fields."""
+    """Import priced sources and refresh metadata for existing registry entries."""
     config = get_config(config)
     parsed = parse_product(data, config)
-    source, created = _external_query(config).get_or_create(
-        external_id=parsed["external_id"], defaults={"account_id": config.account_id},
-    )
+    if parsed["price"] is None:
+        source = _external_query(config).filter(external_id=parsed["external_id"]).first()
+        if source is None:
+            if task is not None and not ensure_lease(task):
+                raise LeaseLost()
+            return None
+    else:
+        source, _ = _external_query(config).get_or_create(
+            external_id=parsed["external_id"], defaults={"account_id": config.account_id},
+        )
     product_id = source.product_id
     if product_id:
         Product.objects.select_for_update().get(pk=product_id)
@@ -135,10 +142,10 @@ def upsert_product(data, config=None, *, task=None):
     update_fields = [*fields, "is_deferred", "deleted_at", "metadata_updated_at", "updated_at"]
     # Candidate prices are needed to create real cards. A linked record's
     # checked baseline belongs exclusively to successful price processing.
-    if not source.product_id and not parsed["last_error_code"]:
+    if not source.product_id:
         source.source_updated_at = parsed["source_updated_at"]
         source.last_checked_price = parsed["price"]
-        source.price_checked_at = timezone.now()
+        source.price_checked_at = timezone.now() if parsed["price"] is not None else None
         update_fields.extend(("source_updated_at", "last_checked_price", "price_checked_at"))
     source.save(update_fields=update_fields)
     if product_id and parsed["last_error_code"] in BLOCKING_ERRORS:
@@ -380,7 +387,7 @@ def process_catalog_task(task, *, client):
                             raise LeaseLost()
                         source = upsert_product(row, config=config, task=task)
                     seen.add(identifier)
-                    if source.is_deferred:
+                    if source is None or source.is_deferred:
                         run.skipped_count += 1
                     elif source.product_id:
                         result = process_catalog_price(task, source=source, client=client)

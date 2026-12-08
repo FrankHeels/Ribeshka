@@ -38,13 +38,25 @@
         </fieldset>
         {% if not forms_enabled %}<p class="form-status" role="status">{% if preview_mode %}Добавление в корзину недоступно в предпросмотре.{% else %}Добавление в корзину ещё не подключено.{% endif %}</p>{% endif %}
       </form>
-      <p class="notice">Актуальную цену и наличие нужного объёма подтвердит менеджер. Выбранный вес — ваше пожелание к заявке.</p>
+      <p class="notice">Менеджер подтвердит наличие, фактический вес и цену.</p>
       <a class="product-delivery text-link" href="{% url 'content:delivery' %}">Доставка и самовывоз по согласованию</a>
     </div>
   </article>
   <section class="product-description cream-panel" aria-labelledby="product-description-title">
     <h2 id="product-description-title">О продукте</h2>
-    {% if product.description %}<div class="rich-copy">{{ product.description|linebreaks }}</div>{% elif product.short_description %}<p>{{ product.short_description }}</p>{% else %}<p>Подробности о продукте уточняйте у менеджера при подтверждении заявки.</p>{% endif %}
+    <div class="rich-copy">
+      {% if product.description %}{{ product.description|linebreaks }}{% elif product.short_description %}<p>{{ product.short_description }}</p>{% else %}<p>Подробности о продукте уточняйте у менеджера при подтверждении заявки.</p>{% endif %}
+      {% if related_products %}
+        <nav aria-labelledby="related-products-title">
+          <h3 id="related-products-title">Ещё в каталоге</h3>
+          <ul class="category-list">
+            {% for item in related_products %}
+              <li><a href="{% url 'catalog:product' item.slug %}">{{ item.name }}</a></li>
+            {% endfor %}
+          </ul>
+        </nav>
+      {% endif %}
+    </div>
   </section>
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/product-weight.js' %}?v=2026-10-02-1" defer></script>{% endblock %}

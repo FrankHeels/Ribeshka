@@ -52,7 +52,7 @@ from integrations.notifications.contracts import (
     PermanentDeliveryError,
     TemporaryDeliveryError,
 )
-from integrations.notifications.payloads import RequestNotification, build_notification
+from integrations.notifications.payloads import IncidentNotificationDTO, RequestNotification, build_notification
 from integrations.notifications.queue import NotificationQueue
 from integrations.notifications.smtp import SMTPNotificationBackend
 from integrations.notifications.worker import (
@@ -97,7 +97,10 @@ class _SMTPHandler(socketserver.StreamRequestHandler):
                 if not self._write(b"250 2.1.0 sender accepted\r\n"):
                     return
             elif verb == "RCPT":
-                if not self._write(server.recipient_reply):
+                reply = server.recipient_reply
+                if isinstance(reply, dict):
+                    reply = reply[command.split("<", 1)[1].split(">", 1)[0]]
+                if not self._write(reply):
                     return
             elif verb == "DATA":
                 if not self._write(b"354 end with dot\r\n"):
@@ -367,6 +370,44 @@ class NotificationIntegrationTests(TransactionTestCase):
         self.assertIn("12,25", retail_body)
         self.assertIn("Historical wholesale need", wholesale_body)
         self.assertIn(f"Wholesale company {self.marker}", wholesale_body)
+
+    def test_request_copy_is_private_and_excludes_incidents(self):
+        _, _, retail = self.retail_request()
+        _, wholesale = self.wholesale_request()
+        incident = IncidentNotificationDTO(1, timezone.now(), "prices", "test", (), "/admin/")
+        with _LocalSMTPServer() as server, self.smtp_settings(
+            server, NOTIFICATION_REQUEST_COPY_EMAIL="copy@example.test",
+        ):
+            backend = SMTPNotificationBackend()
+            for item in (build_notification(retail.pk), build_notification(wholesale.pk), incident):
+                backend.send(item, delivery_key=item.delivery_key)
+        recipients = [c.lower() for c in server.commands if c.upper().startswith("RCPT TO:")]
+        primary = "rcpt to:<seller@example.test>"
+        copy = "rcpt to:<copy@example.test>"
+        self.assertEqual(recipients, [primary, copy, primary, copy, primary])
+        self.assertEqual(len(server.messages), 3)
+        for message in server.messages[:2]:
+            self.assertNotIn(b"copy@example.test", message)
+            self.assertNotIn(b"seller@example.test", message)
+
+    def test_partial_smtp_refusal_requires_review(self):
+        _, _, outbox = self.retail_request()
+        notification = build_notification(outbox.pk)
+        replies = {"seller@example.test": b"250 OK\r\n", "copy@example.test": b"450 busy\r\n"}
+        with _LocalSMTPServer(recipient_reply=replies) as server, self.smtp_settings(
+            server, NOTIFICATION_REQUEST_COPY_EMAIL="copy@example.test",
+        ):
+            with self.assertRaisesRegex(PermanentDeliveryError, "smtp_partial_refusal"):
+                SMTPNotificationBackend().send(notification, delivery_key=notification.delivery_key)
+        self.assertEqual(len(server.messages), 1)
+
+    def test_duplicate_or_invalid_request_copy(self):
+        with _LocalSMTPServer() as server, self.smtp_settings(server):
+            with override_settings(NOTIFICATION_REQUEST_COPY_EMAIL="SELLER@example.test"):
+                self.assertFalse(SMTPNotificationBackend().request_copy)
+            with override_settings(NOTIFICATION_REQUEST_COPY_EMAIL="a@example.test\nBcc: x@example.test"):
+                with self.assertRaises(NotificationConfigurationError):
+                    SMTPNotificationBackend()
 
     # Проверяет 450 как временный отказ, 550 и ошибку AUTH как постоянные; timeout
     # после принятого DATA и разрыв после DATA дают временную ошибку, а retry сохраняет Message-ID.

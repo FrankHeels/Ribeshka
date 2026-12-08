@@ -3,12 +3,12 @@
 # Запуск этого файла: `.venv/bin/python manage.py test tests.test_category_migration --settings=fishsite.settings_test --noinput`.
 # Django Test Runner создаёт отдельную `test_fishsite` в изолированном PostgreSQL-кластере
 # `127.0.0.1:15432` (профиль `fishsite.settings_test`), применяет миграции и удаляет БД
-# после прогона; окружение и подключение защищены правилами из `docs/test-environment.md`.
+# после прогона; окружение и подключение защищены правилами из `docs/development/test-environment.md`.
 # Тест использует `TransactionTestCase` и `MigrationExecutor`: переключает схему на
 # историческую миграцию, создаёт категории и товар через исторические модели, применяет
 # целевую миграцию, затем проверяет записи, связь товара и состав таблицы через introspection.
 # Внешние сервисы и фикстуры не используются; нужны зависимости проекта, тестовое окружение
-# и доступность отдельного тестового PostgreSQL, подготовленного по `docs/test-environment.md`.
+# и доступность отдельного тестового PostgreSQL, подготовленного по `docs/development/test-environment.md`.
 
 from decimal import Decimal
 

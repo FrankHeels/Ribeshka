@@ -1,4 +1,4 @@
-{% load static %}
+{% load static search_metadata %}
 <!doctype html>
 <html lang="ru">
   <head>
@@ -7,14 +7,11 @@
     <meta name="theme-color" content="#191b19">
     <meta name="yandex-verification" content="e2f308037dd1b452" />
     <meta name="google-site-verification" content="xF1HdCWZu_6l8QsClMwQGW1I5kLJ2JVJsci5YJSZP5s" />
-    <meta name="description" content="{{ meta_description|default:'Ассортимент рыбной продукции и информация о способах заказа.' }}">
-    {% if meta_robots %}<meta name="robots" content="{{ meta_robots }}">{% endif %}
-    {% if canonical_url and "noindex" not in meta_robots|default:""|lower %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
-    <title>{% if seo_title %}{{ seo_title }}{% elif page_title and page_title != "Рыбная продукция" %}{{ page_title }} — Калининградская рыбёшка{% else %}Калининградская рыбёшка{% endif %}</title>
+    {% search_metadata %}
     <link rel="icon" type="image/png" href="{% static 'img/brand-logo.png' %}">
     <link rel="preload" href="{% static 'fonts/lora-normal-cyrillic.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'fonts/manrope-normal-cyrillic.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-10-29-hallmark-1">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-12-04-seller-details">
     {% block extra_head %}{% endblock %}
   </head>
   <body class="site-body {% block body_class %}{% endblock %}">
@@ -78,12 +75,11 @@
         <nav class="footer-navigation footer-agreements" aria-label="Правовая информация">
           <a href="{% url 'content:privacy' %}">Политика обработки персональных данных</a>
           <a href="{% url 'content:personal_data_consent' %}">Согласие на обработку персональных данных</a>
-          <a href="{% url 'content:yandex_metrica_consent' %}">Согласие на Яндекс Метрику</a>
         </nav>
       </div>
       <div class="page-width footer-bottom"><span>Калининградская рыбёшка</span>{% if site_settings.footer_notice %}<span>{{ site_settings.footer_notice }}</span>{% else %}<span>Заявка не является оплатой на сайте.</span>{% endif %}</div>
     </footer>
-    <script src="{% static 'js/site.js' %}?v=2026-10-11-1" defer></script>
+    <script src="{% static 'js/site.js' %}?v=2026-12-08-assortment-arrow" defer></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>

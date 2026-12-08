@@ -121,7 +121,7 @@ PostgreSQL, тесты JavaScript и сценарии восстановлени
 собирает Docker-образ и выполняет изолированную проверку контейнеров.
 
 Процесс выпуска, допуск к развёртыванию и восстановление описаны в
-[документации CI/CD](docs/ci-cd.md).
+[документации CI/CD](docs/operations/ci-cd.md).
 
 ## 🚀 Локальный запуск
 
@@ -171,14 +171,14 @@ npm --prefix frontend run watch:css
 ```
 
 Редактируйте исходники в `frontend/`; `static/css/site.css` — результат сборки.
-Подробнее — в [дизайн-системе](docs/design-system.md).
+Подробнее — в [дизайн-системе](docs/frontend/design-system.md).
 
 </details>
 
 <details>
 <summary><strong>🧪 Запуск тестов</strong></summary>
 
-Автотестам нужна отдельная PostgreSQL из [инструкции тестового окружения](docs/test-environment.md).
+Автотестам нужна отдельная PostgreSQL из [инструкции тестового окружения](docs/development/test-environment.md).
 После первичной настройки:
 
 ```sh
@@ -196,11 +196,11 @@ npm --prefix frontend run watch:css
 |---|---|
 | Границы продукта и бизнес-правила | [MVP](docs/wiki/mvp-scope.md) |
 | Сценарии заявок и корзины | [Заявки](docs/wiki/order-flow.md) · [Корзина](docs/wiki/cart.md) |
-| Панель владельца и доступ | [Кабинет владельца](docs/backoffice.md) |
-| Email, outbox и worker | [Уведомления](docs/wiki/notifications.md) · [Ручная проверка SMTP](docs/mailru-smtp-practical-test.md) |
-| Каталог и передача в МойСклад | [Контракт интеграции](docs/MoySklad-plan.md) · [Эксплуатация](docs/moysklad-operations.md) |
-| Карты и ключ Яндекса | [Карты](docs/delivery-map.md) |
-| Docker и развёртывание | [Docker Compose](docs/deployment-compose.md) · [Спецификация запуска](docs/public-deployment-spec.md) |
+| Панель владельца и доступ | [Кабинет владельца](docs/product/backoffice.md) |
+| Email, outbox и worker | [Уведомления](docs/wiki/notifications.md) · [Ручная проверка SMTP](docs/operations/mailru-smtp-practical-test.md) |
+| Каталог и передача в МойСклад | [Контракт интеграции](docs/moysklad/MoySklad-plan.md) · [Эксплуатация](docs/moysklad/moysklad-operations.md) |
+| Карты и ключ Яндекса | [Карты](docs/frontend/delivery-map.md) |
+| Docker и развёртывание | [Docker Compose](docs/operations/deployment-compose.md) · [Спецификация запуска](docs/operations/public-deployment-spec.md) |
 
 ---
 

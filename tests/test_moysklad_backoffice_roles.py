@@ -433,6 +433,7 @@ class MoySkladBackofficeRolesTests(TestCase):
         for index in range(3):
             MoySkladProduct.objects.create(account_id=ACCOUNT_ID, external_id=uuid.uuid4(),
                                            name=f"Несвязанный {index}", is_deferred=index == 0,
+                                           last_checked_price="125.50",
                                            price_pending_since=NOW - timedelta(minutes=5))
         response = self.owner_page()
         export = self.service_text(response, r"передач.*заяв|заявк")
@@ -442,6 +443,31 @@ class MoySkladBackofficeRolesTests(TestCase):
         self.assertRegex(prices, r"товар[^\d]{0,90}3\b|3\s*товар")
         self.assertNotRegex(export, r"очереди\s*/\s*на разборе")
         self.assertEqual(response.context["candidate_count"], 3)
+
+    def test_candidate_list_and_count_exclude_legacy_sources_without_valid_retail_price(self):
+        priced = MoySkladProduct.objects.create(
+            account_id=ACCOUNT_ID, external_id=uuid.uuid4(), name="С розничной ценой",
+            last_checked_price="125.50",
+        )
+        for name, price, error in (
+            ("Цена не проверена", None, ""),
+            ("Нулевая розничная цена", "0.00", ""),
+            ("Розничная цена удалена", "111.00", "missing_price"),
+            ("Некорректная розничная цена", "111.00", "invalid_price"),
+        ):
+            MoySkladProduct.objects.create(
+                account_id=ACCOUNT_ID, external_id=uuid.uuid4(), name=name,
+                last_checked_price=price, last_error_code=error,
+            )
+
+        self.assertEqual(self.owner_page().context["candidate_count"], 1)
+        response = self.client.get(reverse("admin:moysklad_candidates"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 1)
+        self.assertEqual([candidate["id"] for candidate in response.context["candidates"]], [priced.external_id])
+        self.assertContains(response, priced.name)
+        self.assertNotContains(response, "Розничная цена удалена")
 
     def test_page_counts_and_failures_are_isolated_by_account_and_environment(self):
         self.healthy_state()

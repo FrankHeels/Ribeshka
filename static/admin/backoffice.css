@@ -220,15 +220,6 @@ body :focus-visible {
   margin-bottom: 0;
 }
 
-.backoffice-eyebrow {
-  color: #8a692e;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.4rem;
-  text-transform: uppercase;
-}
-
 .backoffice-stat-grid,
 .backoffice-shortcuts,
 .backoffice-recent-grid {
@@ -454,7 +445,7 @@ html.dark .backoffice-dashboard .form-row select {
 .moysklad-dashboard > *,
 .moysklad-dashboard .moysklad-stream > *,
 .moysklad-dashboard .backoffice-shortcuts > * { min-width: 0; max-width: 100%; }
-.moysklad-dashboard p:not(.backoffice-eyebrow),
+.moysklad-dashboard p,
 .moysklad-dashboard .backoffice-help,
 .moysklad-dashboard .backoffice-stat-card small { font-size: max(1rem, 16px); line-height: 1.6; }
 .moysklad-dashboard .backoffice-shortcuts .button { font-size: max(1rem, 16px); max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -503,7 +494,7 @@ html.dark .moysklad-dashboard {
 }
 
 .moysklad-dashboard .backoffice-card > p { margin: 1.25rem 0; max-width: 75ch; }
-.moysklad-dashboard .backoffice-page-intro > p:not(.backoffice-eyebrow) { margin-top: 1rem; max-width: 75ch; }
+.moysklad-dashboard .backoffice-page-intro > p { margin-top: 1rem; max-width: 75ch; }
 
 .moysklad-service-status {
   background: var(--moysklad-inset);
@@ -614,7 +605,6 @@ html.dark .moysklad-dashboard {
 }
 
 .backoffice-dashboard:not(.moysklad-dashboard) p { margin: 1rem 0; max-width: 75ch; }
-.backoffice-dashboard:not(.moysklad-dashboard) .backoffice-eyebrow { margin-top: 0; }
 .backoffice-dashboard:not(.moysklad-dashboard) .backoffice-stat-grid,
 .backoffice-dashboard:not(.moysklad-dashboard) .backoffice-recent-grid { gap: 1.5rem; }
 .backoffice-dashboard:not(.moysklad-dashboard) .backoffice-stat-card { gap: 1rem; padding: 1.5rem; }

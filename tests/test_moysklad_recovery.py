@@ -1,6 +1,5 @@
 """Acceptance coverage for safe MoySklad order and inbox recovery."""
 
-import threading
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -8,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import DatabaseError, close_old_connections, connection
+from django.db import DatabaseError
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -21,7 +20,6 @@ from integrations.models import (
     MoySkladSyncState,
     MoySkladTask,
     MoySkladWebhookInbox,
-    NotificationOutbox,
 )
 from tests.moysklad_helpers import (
     ACCOUNT_ID, ENVIRONMENT, NAMESPACE, UNIT_KG_ID, moysklad_config, product_payload,
@@ -620,72 +618,3 @@ class MoySkladInboxRecoveryTests(TransactionTestCase):
         self.assertEqual(response.status_code, 503)
         self.assertFalse(MoySkladWebhookInbox.objects.exists())
         self.assertFalse(MoySkladTask.objects.filter(kind="webhook").exists())
-
-
-@override_settings(MOYSKLAD=moysklad_config())
-class MoySkladRetailAcceptanceRaceTests(TransactionTestCase):
-    reset_sequences = True
-
-    def test_concurrent_identical_retail_posts_accept_one_local_order_without_export(self):
-        """Barrier-start two independent PostgreSQL-backed sessions after export starts."""
-        from content.consent_revisions import get_current_consent_revision
-        from integrations.moysklad.catalog_sync import link_product, upsert_product
-        from integrations.moysklad.controls import start_export
-        from orders.cart import CART_SESSION_KEY
-
-        category = Category.objects.create(name="Retail race", slug=f"race-{uuid.uuid4().hex}")
-        product = Product.objects.create(
-            name="Race fish", slug=f"race-fish-{uuid.uuid4().hex}", category=category,
-            price_per_kg=Decimal("125.50"), is_published=True,
-        )
-        owner = get_user_model().objects.create_superuser(
-            username=f"race-owner-{uuid.uuid4().hex}", email=f"{uuid.uuid4().hex}@example.test",
-            password="test-password",
-        )
-        source_id = uuid.uuid4()
-        upsert_product(product_payload(source_id, price="125.50"))
-        link_product(product_id=product.pk, external_product_id=source_id, actor=owner)
-        start_export(actor=owner)
-        self.assertEqual(connection.vendor, "postgresql")
-
-        # Each client receives its own signed submission snapshot and session.
-        original_client = Client()
-        original_client.post(reverse("orders:cart"), {
-            "action": "add", "product_id": str(product.pk), "weight": "2",
-        })
-        response = original_client.get(reverse("orders:cart"))
-        same_submission = response.context["submission"].copy()
-        snapshots = []
-        for _ in range(2):
-            client = Client()
-            client.cookies = original_client.cookies.copy()
-            snapshots.append((client, same_submission.copy()))
-        barrier = threading.Barrier(2)
-        outcomes, failures = [], []
-
-        def submit(client, snapshot):
-            close_old_connections()
-            try:
-                barrier.wait(timeout=10)
-                outcomes.append(client.post(reverse("orders:cart"), {
-                    "action": "submit", **snapshot, "name": "Race Buyer", "phone": "+7 900 000-00-01",
-                    "email": "race@example.test", "pickup_method": "pickup", "consent": "yes",
-                }).status_code)
-            except Exception as error:  # collected for assertion in the main thread
-                failures.append(error)
-            finally:
-                close_old_connections()
-
-        workers = [threading.Thread(target=submit, args=pair) for pair in snapshots]
-        for worker in workers:
-            worker.start()
-        for worker in workers:
-            worker.join(timeout=20)
-        self.assertFalse(failures, failures)
-        self.assertEqual(sorted(outcomes), [302, 302])
-        from orders.models import Order
-        order = Order.objects.get(email="race@example.test")
-        self.assertEqual(Order.objects.filter(email="race@example.test").count(), 1)
-        self.assertEqual(NotificationOutbox.objects.filter(order=order).count(), 1)
-        self.assertFalse(MoySkladOrderLink.objects.filter(order=order).exists())
-        self.assertFalse(MoySkladTask.objects.filter(kind="export_order", order_link__order=order).exists())

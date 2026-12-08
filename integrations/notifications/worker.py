@@ -105,6 +105,15 @@ class NotificationWorker:
         self.now = now or self.queue.now
         self.backend_name = getattr(backend, "backend_name", backend.__class__.__name__)
         self._next_integration_monitor_at = None
+        self._next_public_form_cleanup_at = None
+
+    def _cleanup_public_form_rate_limits(self):
+        now = self.now()
+        if self._next_public_form_cleanup_at is None or now >= self._next_public_form_cleanup_at:
+            from integrations.public_forms import cleanup_public_form_rate_limits
+
+            cleanup_public_form_rate_limits(using=self.queue.using, now=now)
+            self._next_public_form_cleanup_at = self.now() + timedelta(seconds=60)
 
     def _monitor_integration(self):
         now = self.now()
@@ -185,6 +194,7 @@ class NotificationWorker:
     def drain_ready(self):
         processed = 0
         while not self.stop_event.is_set():
+            self._cleanup_public_form_rate_limits()
             self._monitor_integration()
             claim = self.queue.claim_next()
             if claim is None:
@@ -194,6 +204,7 @@ class NotificationWorker:
         return processed
 
     def run_once(self):
+        self._cleanup_public_form_rate_limits()
         self._monitor_integration()
         return self.drain_ready()
 
@@ -210,6 +221,7 @@ class NotificationWorker:
                 next_scan_at = self.now()
                 while not self.stop_event.is_set():
                     now = self.now()
+                    self._cleanup_public_form_rate_limits()
                     self._monitor_integration()
                     if now >= next_scan_at:
                         self.drain_ready()
@@ -221,6 +233,8 @@ class NotificationWorker:
                     deadlines = [next_scan_at]
                     if self._next_integration_monitor_at is not None:
                         deadlines.append(self._next_integration_monitor_at)
+                    if self._next_public_form_cleanup_at is not None:
+                        deadlines.append(self._next_public_form_cleanup_at)
                     if due_at is not None:
                         deadlines.append(due_at)
                     delay = (min(deadlines) - self.now()).total_seconds()
