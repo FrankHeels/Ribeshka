@@ -46,9 +46,9 @@
               {% if field_errors.pickup_method %}<p class="field-error" id="pickup-method-error">{{ field_errors.pickup_method.0 }}</p>{% endif %}
             </fieldset>
             <div class="field delivery-address" data-delivery-address>
-              <label for="id_address">Адрес доставки <span class="field-hint">нужен при доставке</span></label>
+              <label for="id_address">Адрес доставки</label>
               <textarea id="id_address" name="address" rows="3" autocomplete="street-address" aria-describedby="{% if field_errors.address %}address-help address-error{% else %}address-help{% endif %}" {% if field_errors.address %}aria-invalid="true"{% endif %}>{{ values.address|default_if_none:'' }}</textarea>
-              <p class="field-help" id="address-help">Для самовывоза оставьте это поле пустым. Адрес и условия доставки подтвердит продавец.</p>
+              <p class="field-help" id="address-help">Укажите адрес, если выбрали доставку.</p>
               {% if field_errors.address %}<p class="field-error" id="address-error">{{ field_errors.address.0 }}</p>{% endif %}
             </div>
             <div class="field">
@@ -80,7 +80,6 @@
   {% else %}
     <div class="empty-state" role="status">
       <h2>Сначала добавьте товары</h2>
-      <p>Чтобы оформить розничную заявку, выберите товары из ассортимента.</p>
       <a class="button button-primary" href="{% url 'home' %}#assortment">Посмотреть ассортимент</a>
     </div>
   {% endif %}

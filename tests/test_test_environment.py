@@ -3,7 +3,7 @@
 # Django использует SimpleTestCase для проверок конфигурации, сетевого guard и
 # subprocess без обращения к тестовой БД; TransactionTestCase проверяет реальный
 # изолированный PostgreSQL. Для полного файла нужен тестовый кластер из
-# docs/test-environment.md: 127.0.0.1:15432, база test_fishsite. Django создаёт
+# docs/development/test-environment.md: 127.0.0.1:15432, база test_fishsite. Django создаёт
 # и удаляет тестовую БД; subprocess запускают Python или manage.py с заданным
 # окружением и проверяют отказ небезопасных профилей и настроек.
 import copy

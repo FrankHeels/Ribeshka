@@ -4,10 +4,27 @@ from deploy.migration_policy import UnsafeMigration, check_changes, validate_add
 
 
 def migration(operation):
-    return "from django import migrations, models\nclass Migration(migrations.Migration):\n    dependencies = [('catalog', '0001_initial')]\n    operations = [" + operation + "]\n"
+    return "from django.db import migrations, models\nclass Migration(migrations.Migration):\n    dependencies = [('catalog', '0001_initial')]\n    operations = [" + operation + "]\n"
 
 
 class MigrationPolicyTests(unittest.TestCase):
+    def test_noncanonical_relative_aliased_and_wildcard_imports_are_rejected(self):
+        for header in (
+            "from django import migrations, models",
+            "from other_module import migrations, models",
+            "from django.db import migrations as migrations, models",
+            "from django.db import migrations, models as renamed_models",
+            "from django.db import *",
+            "from django.db import migrations, models, transaction",
+            "from .django.db import migrations, models",
+            "from .django import migrations, models",
+            "from . import migrations, models",
+            "import django.db",
+        ):
+            source = migration("").replace("from django.db import migrations, models", header)
+            with self.subTest(header=header), self.assertRaises(UnsafeMigration):
+                validate_added(source)
+
     def test_nullable_scalar_column_accepts_old_insert_shape(self):
         validate_added(migration("migrations.AddField(model_name='product', name='note', field=models.TextField(null=True))"))
 

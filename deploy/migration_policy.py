@@ -36,7 +36,7 @@ def validate_added(source):
     tree = ast.parse(source)
     classes = []
     for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and node.module == "django" and all(
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "django.db" and all(
             alias.name in {"migrations", "models"} and alias.asname is None for alias in node.names
         ):
             continue

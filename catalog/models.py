@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from .card_images import card_image_attributes, prepare_card_image
 from .validators import validate_site_image
 
 
@@ -36,6 +37,13 @@ class ProductQuerySet(models.QuerySet):
     def published(self):
         """Return only products eligible for future public handlers."""
         return self.filter(is_published=True, integration_block_reason="")
+
+    def homepage_bestsellers(self):
+        # An unset override inherits the owner's pre-existing homepage selection.
+        return self.filter(
+            Q(homepage_bestseller=True)
+            | Q(homepage_bestseller__isnull=True, homepage_recommendation_slots__isnull=False)
+        ).order_by(models.F("homepage_recommendation_slots__slot").asc(nulls_last=True), "display_order", "name", "pk")
 
 
 class Product(models.Model):
@@ -77,7 +85,8 @@ class Product(models.Model):
     integration_block_reason = models.CharField("Причина блокировки МойСклад", max_length=64, blank=True)
     mapping_revision = models.PositiveIntegerField("Редакция связи с МойСклад", default=0, editable=False)
     display_order = models.PositiveIntegerField("Порядок показа", default=0)
-    # Legacy stored flag; homepage hits are selected only by HomepageRecommendation.
+    homepage_bestseller = models.BooleanField("Хит продаж на главной", null=True, editable=False)
+    # Historical catalog badge, independent of the homepage selection.
     is_popular = models.BooleanField("Хит продаж", default=False)
     seo_title = models.CharField("SEO-заголовок", max_length=180, blank=True)
     seo_description = models.CharField("SEO-описание", max_length=320, blank=True)
@@ -150,12 +159,12 @@ class Product(models.Model):
                 self.price_changed_by_id = stored["price_changed_by"]
                 self.price_source = stored["price_source"]
                 if update_fields is None:
-                    # Keep a normal full save from writing a stale price snapshot
-                    # over a concurrent price service update.
+                    # Prices and homepage selection each have a dedicated writer.
                     kwargs["update_fields"] = tuple(
                         field.name
                         for field in self._meta.concrete_fields
                         if field.name not in protected_price_fields
+                        and field.name != "homepage_bestseller"
                         and not field.primary_key
                         and not field.generated
                     )
@@ -194,6 +203,14 @@ class ProductImage(models.Model):
     def url(self):
         return self.image.url if self.image else ""
 
+    @property
+    def card_image(self):
+        return card_image_attributes(self.image)
+
     def save(self, *args, **kwargs):
         self.full_clean()
-        return super().save(*args, **kwargs)
+        result = super().save(*args, **kwargs)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "image" in update_fields:
+            prepare_card_image(self.image)
+        return result

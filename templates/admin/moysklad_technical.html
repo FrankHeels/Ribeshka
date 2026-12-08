@@ -3,7 +3,7 @@
 {% block content %}
 <div class="backoffice-dashboard moysklad-dashboard">
   <header class="backoffice-page-intro">
-    <p class="backoffice-eyebrow">Интеграция · технический администратор</p><h1>Технические настройки МойСклад</h1>
+    <h1>Технические настройки МойСклад</h1>
     <p>Состояние из локальной базы. Действия выполняются в фоне; остатки не ограничивают заявки.</p>
     <p><a class="backoffice-content-link" href="{% url 'admin:moysklad_status' %}">Открыть рабочую страницу МойСклад</a></p>
     {% if configured %}<p class="backoffice-help">Аккаунт: {{ account_id }} · Окружение: {{ environment }}</p>{% endif %}
@@ -17,10 +17,10 @@
         <dt>Последний heartbeat</dt><dd>{{ state.heartbeat_at|date:"d.m.Y H:i:s"|default:"Ещё не получен" }}{% if state.heartbeat_at %} ({{ state.heartbeat_at|timesince }} назад){% endif %}<p class="backoffice-help">Последний сигнал фонового исполнителя. Если сигнала нет более 2 минут, проверьте его работу.</p></dd>
         <dt>Доступ API</dt><dd>{% if api.access_error_code %}Ошибка: {{ api.access_error_code }}{% elif access_check.status == "done" %}Последняя проверка завершена{% elif access_check %}Проверка: {{ access_check.label }}{% else %}Ещё не проверен{% endif %}{% if access_check.completed_at %} · {{ access_check.completed_at|date:"d.m.Y H:i:s" }}{% endif %}<p class="backoffice-help">Результат последней проверки доступа. Прошлый успех не гарантирует доступ сейчас.</p></dd>
         <dt>Пауза API до</dt><dd>{{ api.paused_until|date:"d.m.Y H:i:s"|default:"Нет" }}<p class="backoffice-help">Запросы к аккаунту отложены до этого времени после ограничения API; затем исполнитель повторит их.</p></dd>
-        <dt>Пауза передачи аккаунта</dt><dd>{% if api.export_paused %}Да — требуется проверка лимита/доступа{% else %}Нет{% endif %}<p class="backoffice-help">Останавливает передачу заявок всего аккаунта до проверки ограничения или доступа.</p></dd>
+        <dt>Пауза передачи аккаунта</dt><dd>{% if api.export_paused %}Да, проверьте лимит и доступ{% else %}Нет{% endif %}<p class="backoffice-help">Останавливает передачу заявок всего аккаунта до проверки ограничения или доступа.</p></dd>
         <dt>UUID вебхука</dt><dd>{{ state.webhook_id|default:"Не зарегистрирован" }}<p class="backoffice-help">Идентификатор регистрации вебхука в МойСклад. Это не секретный URL приёмника.</p></dd>
-        <dt>Приём / обработка вебхука</dt><dd>{{ state.webhook_received_at|date:"d.m.Y H:i:s"|default:"—" }} / {{ state.webhook_processed_at|date:"d.m.Y H:i:s"|default:"—" }}<p class="backoffice-help">Первое время — уведомление получено и сохранено в очереди; второе — обработано исполнителем. Приём ещё не означает обновление цены.</p></dd>
-        <dt>Последняя успешная полная сверка цен</dt><dd>{{ state.prices_reconciled_at|date:"d.m.Y H:i:s"|default:"Ещё не завершена" }}<p class="backoffice-help">Завершён полный проход по связанным товарам. Отдельное изменение цены по вебхуку эту дату не обновляет.</p></dd>
+        <dt>Приём / обработка вебхука</dt><dd>{{ state.webhook_received_at|date:"d.m.Y H:i:s"|default:"—" }} / {{ state.webhook_processed_at|date:"d.m.Y H:i:s"|default:"—" }}<p class="backoffice-help">При обработке исполнитель разбирает уведомление из очереди. Цена может обновиться позже.</p></dd>
+        <dt>Последняя успешная полная сверка цен</dt><dd>{{ state.prices_reconciled_at|date:"d.m.Y H:i:s"|default:"Ещё не завершена" }}<p class="backoffice-help">Изменения цен по отдельным вебхукам не влияют на эту дату.</p></dd>
         <dt>Следующая сверка цен</dt><dd>{{ state.prices_next_at|date:"d.m.Y H:i:s"|default:"—" }}<p class="backoffice-help">Плановое время запуска; для выполнения нужен работающий исполнитель. Это не подтверждение успешной сверки.</p></dd>
       </dl>
       {% if perms.integrations.manage_moysklad %}<form method="post" action="{% url 'admin:moysklad_action' 'check' %}" class="backoffice-shortcuts">{% csrf_token %}<button class="button button-secondary" type="submit">Проверить подключение в фоне</button></form>{% endif %}
@@ -47,7 +47,7 @@
         </form>
       {% endif %}
       <p id="export-approval-note" class="backoffice-help">Одобрение редакции не заменяет решение владельца по каждой заявке. Старые неподтверждённые задачи ожидают его решения; уже отправленные документы сохраняются.</p>
-      <p class="backoffice-help">Включение потока передачи и одобрение редакции согласия — отдельные настройки. Повторное включение продолжает разрешённую очередь.</p>
+      <p class="backoffice-help">Поток передачи включают отдельно от одобрения редакции согласия. Повторное включение продолжает разрешённую очередь.</p>
     </section>
     <section class="backoffice-stat-grid" aria-label="Очереди и каталог">
       <div class="backoffice-stat-card"><span>Необработанные вебхуки</span><strong>{{ inbox_count }}</strong><small>Самый старый: {% if inbox_oldest %}{{ inbox_oldest|timesince }} назад{% else %}—{% endif %}</small></div>
@@ -64,7 +64,7 @@
     <h3>Последний ручной проход каталога</h3>{% include "admin/moysklad/run.html" with run=last_catalog_run %}
     <details><summary>Последние запуски</summary>{% for run in recent_runs %}{% include "admin/moysklad/run.html" %}{% empty %}<p>Запусков пока нет.</p>{% endfor %}</details></section>
     <section class="backoffice-card"><h2>Опубликованные карточки без связи или с блокировкой: {{ audit_count }}</h2><p class="backoffice-help">Проверьте оформление и источник каждой карточки. Снятие блокировки выполняется отдельно после восстановления источника.</p>
-      <ul class="backoffice-dashboard-list">{% for product in audit_products %}<li><a href="{% url 'admin:catalog_product_change' product.pk %}">{{ product.name }}</a> — {% if product.integration_block_reason %}заблокирована{% else %}нет связи{% endif %}</li>{% empty %}<li>Таких карточек нет.</li>{% endfor %}</ul>
+      <ul class="backoffice-dashboard-list">{% for product in audit_products %}<li><a href="{% url 'admin:catalog_product_change' product.pk %}">{{ product.name }}</a> ({% if product.integration_block_reason %}заблокирована{% else %}нет связи{% endif %})</li>{% empty %}<li>Таких карточек нет.</li>{% endfor %}</ul>
       {% if audit_count > 30 %}<p><a href="{% url 'admin:catalog_product_changelist' %}?moysklad=audit">Все карточки для проверки</a></p>{% endif %}
     </section>
     <section class="backoffice-card"><h2>Открытые инциденты: {{ incident_count }}</h2><ul class="backoffice-dashboard-list">{% for incident in incidents %}<li><strong>{{ incident.code }}</strong> · {{ incident.scope }} · открыт {{ incident.opened_at|date:"d.m.Y H:i" }} · последнее наблюдение {{ incident.last_seen_at|date:"d.m.Y H:i" }}</li>{% empty %}<li>Открытых инцидентов нет.</li>{% endfor %}</ul>{% if incident_count > 30 %}<p><a href="{% url 'admin:integrations_moyskladincident_changelist' %}">Все инциденты</a></p>{% endif %}</section>

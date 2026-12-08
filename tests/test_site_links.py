@@ -61,15 +61,12 @@ class SiteLinksTests(TestCase):
             self.assertContains(response, 'class="contacts-schedule"')
             left = footer.split('aria-label="Разделы сайта">', 1)[1].split('</nav>', 1)[0]
             right = footer.split('aria-label="Правовая информация">', 1)[1].split('</nav>', 1)[0]
-            labels = ("Ассортимент", "О компании", "Доставка", "Контакты")
-            self.assertEqual(sorted(labels, key=left.index), list(labels))
-            self.assertEqual(left.count('<a '), 4)
-            self.assertNotIn('Доставка и самовывоз', left)
+            for path in ("/#assortment", "/about/", "/delivery/", "/contacts/"):
+                self.assertIn(f'href="{path}"', left)
             self.assertNotIn('/wholesale/', footer)
-            self.assertEqual(right.count('<a '), 3)
-            self.assertIn('Политика обработки персональных данных', right)
-            self.assertIn('Согласие на обработку персональных данных', right)
-            self.assertIn('Согласие на Яндекс Метрику', right)
+            for path in ("/privacy/", "/personal-data-consent/"):
+                self.assertIn(f'href="{path}"', right)
+            self.assertNotIn('/yandex-metrica-consent/', right)
             header = html.split('<header class="site-header">', 1)[1].split('</header>', 1)[0]
             self.assertIn('>Опт</a>', header)
             self.assertNotIn('Оптовый запрос', header)

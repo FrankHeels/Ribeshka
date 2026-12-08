@@ -1,0 +1,15 @@
+<title>{{ title }}</title>
+    <meta name="description" content="{{ description }}">
+    {% if robots %}<meta name="robots" content="{{ robots }}">{% endif %}
+    {% if canonical %}
+    <link rel="canonical" href="{{ canonical }}">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:site_name" content="{{ brand }}">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:description" content="{{ description }}">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:image" content="{{ image }}">
+    <meta property="og:image:alt" content="{{ image_alt }}">
+    {% if json_ld %}<script type="application/ld+json">{{ json_ld|safe }}</script>{% endif %}
+    {% endif %}

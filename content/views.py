@@ -5,27 +5,28 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
-from catalog.models import Category, Product
+from catalog.models import Product
+from catalog.public_categories import SMOKED_CATEGORY_SLUG, SMOKED_CHILD_SLUGS, public_categories
 from .legal_documents import LEGAL_DOCUMENTS, render_legal_document
 from .contact_location import CONTACT_LOCATION
-from .models import ConsentRevision, ContentPage, HomepageRecommendation
+from .models import ConsentRevision, ContentPage
 
 
 PAGE_DEFAULTS = {
     ContentPage.Key.ABOUT: (
         "О компании",
-        "Калининградская Рыбёшка: копчёная, вяленая и свежемороженая рыба, внимание к качеству и личный подход к каждому заказу.",
+        "Калининградская рыбёшка: копчёная, вяленая и свежемороженая рыба, внимание к качеству и личный подход к каждому заказу.",
         "Информация о компании ещё не предоставлена заказчиком.",
     ),
     ContentPage.Key.DELIVERY: (
         "Доставка и самовывоз",
-        "Доставка рыбной продукции своими курьерами с понедельника по пятницу. Зоны и ориентировочная стоимость доставки по Калининграду и Гурьевску, самовывоз по согласованию.",
+        "Доставка рыбы по Калининграду и Гурьевску с понедельника по пятницу. Зоны, ориентировочная стоимость и условия самовывоза.",
         "Доступны доставка и самовывоз. Стоимость и срок доставки продавец согласует после заявки. Подробные условия ещё не предоставлены заказчиком.",
     ),
     ContentPage.Key.CONTACTS: (
         "Контакты",
-        "Контактные сведения продавца будут добавлены после их подтверждения.",
-        "Контактные сведения ещё не предоставлены заказчиком.",
+        "Как связаться с «Калининградской рыбёшкой» по вопросам заказа, доставки и самовывоза. Адрес и схема проезда.",
+        "Контактные данные пока не опубликованы.",
     ),
     ContentPage.Key.PRIVACY: (
         "Политика обработки персональных данных",
@@ -39,10 +40,7 @@ def home(request):
     page = ContentPage.objects.filter(key=ContentPage.Key.HOME).first()
     published_products = Product.objects.published().select_related("category").prefetch_related("images")
     categories = (
-        Category.objects.filter(products__is_published=True, products__integration_block_reason="")
-        .order_by("display_order", "name", "pk")
-        .distinct()
-        .prefetch_related(
+        public_categories(top_level=True).prefetch_related(
             Prefetch(
                 "products",
                 queryset=published_products.order_by("display_order", "name", "pk"),
@@ -50,40 +48,43 @@ def home(request):
             )
         )
     )
+    for category in categories:
+        category.sample_product = category.published_products[0] if category.published_products else None
+        if category.slug == SMOKED_CATEGORY_SLUG and not category.image and (
+            category.sample_product is None or not category.sample_product.primary_photo
+        ):
+            category.sample_product = (
+                published_products.filter(category__slug__in=SMOKED_CHILD_SLUGS, images__isnull=False)
+                .order_by("display_order", "name", "pk")
+                .distinct()
+                .first()
+            )
     request.navigation_categories = categories
-    recommendations = HomepageRecommendation.objects.select_related("product").prefetch_related("product__images").order_by("slot")
-    featured_products = [
-        recommendation.product
-        for recommendation in recommendations
-        if recommendation.product_id and recommendation.product.is_published
-        and not recommendation.product.integration_block_reason
-    ]
+    featured_products = list(published_products.homepage_bestsellers())
     catalog_ready = Product.objects.published().exists()
-    hero_values = [
-        {"icon": icon, "text": text}
-        for icon, text in (
-            ("img/quality-raw-material.svg", "Сырье высочайшего качества"),
-            ("img/own-production.svg", "Собственное производство"),
-            ("img/modern-standards.svg", "Новейшие стандарты"),
-        )
-    ]
-
     return render(
         request,
         "home.html",
         {
             "page_title": page.title if page and page.title else "Рыбная продукция",
-            "seo_title": page.seo_title if page else "",
-            "meta_description": (
-                page.seo_description
-                if page and page.seo_description
-                else "Ассортимент рыбной продукции, розничные заявки и отдельный запрос для оптовых покупателей."
+            "seo_title": (page.seo_title if page else "") or (
+                "Купить рыбу в Калининграде — копчёная и вяленая рыба"
+                if catalog_ready else "Калининградская рыбёшка"
+            ),
+            "meta_description": (page.seo_description if page else "") or (
+                "Копчёный угорь, скумбрия горячего и холодного копчения, вяленая камбала и корюшка. "
+                "Доставка по Калининграду и Гурьевску, самовывоз по договорённости."
+                if catalog_ready else "Коптим и вялим рыбу в Калининграде. Готовим каталог к публикации."
             ),
             "home_title": page.title if page and page.title else "",
             "categories": categories,
             "featured_products": featured_products,
             "catalog_ready": catalog_ready,
-            "hero_values": hero_values,
+            "hero_values": (
+                ("img/quality-raw-material.svg", "Сырьё высочайшего класса"),
+                ("img/own-production.svg", "Собственное производство"),
+                ("img/modern-standards.svg", "Новейшие стандарты"),
+            ),
             "about_summary": page.body if page else "",
         },
     )
@@ -174,6 +175,7 @@ def _legal_navigation(current_key):
             "current": key == current_key,
         }
         for key, document in LEGAL_DOCUMENTS.items()
+        if key != "metrica" or current_key == "metrica"
     ]
 
 
@@ -254,7 +256,7 @@ def sitemap(request):
     ]
     locations.extend(
         request.build_absolute_uri(reverse("catalog:category", args=(slug,)))
-        for slug in Category.objects.filter(products__is_published=True, products__integration_block_reason="")
+        for slug in public_categories()
         .order_by()
         .values_list("slug", flat=True)
         .distinct()
@@ -269,3 +271,35 @@ def sitemap(request):
         {"locations": locations},
         content_type="application/xml; charset=utf-8",
     )
+
+
+@require_safe
+def llms(request):
+    """Short Markdown directory of public sections for compatible readers."""
+    lines = [
+        "# Калининградская рыбёшка",
+        "",
+        "> Рыба в Калининграде оптом и в розницу. Цены ориентировочные. "
+        "Наличие, вес и итоговую стоимость подтверждает менеджер.",
+        "",
+        "## Заказ и получение",
+        "",
+    ]
+    for route, label, summary in (
+        ("home", "Главная и ассортимент", "Выбор рыбы и переход к розничной заявке через корзину."),
+        ("inquiries:wholesale", "Оптовая заявка", "Отдельный запрос ассортимента и условий поставки для бизнеса."),
+        ("content:delivery", "Доставка и самовывоз", "Зоны доставки и порядок согласования получения заказа."),
+        ("content:contacts", "Контакты", "Как связаться с продавцом и найти его на карте."),
+        ("content:about", "О компании", "Сведения о производстве и подходе к качеству рыбы."),
+        ("sitemap", "Карта сайта", "Полный список публичных страниц, включая отдельные карточки товаров."),
+    ):
+        lines.append(f"- [{label}]({request.build_absolute_uri(reverse(route))}) — {summary}")
+
+    categories = public_categories().values_list("name", "slug")
+    if categories:
+        lines.extend(["", "## Категории", ""])
+        for name, slug in categories:
+            label = " ".join(name.split()).translate(str.maketrans({"\\": r"\\", "[": r"\[", "]": r"\]"}))
+            url = request.build_absolute_uri(reverse("catalog:category", args=(slug,)))
+            lines.append(f"- [{label}]({url})")
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; charset=utf-8")

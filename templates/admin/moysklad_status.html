@@ -3,8 +3,8 @@
 {% block content %}
 <div class="backoffice-dashboard moysklad-dashboard moysklad-owner-dashboard">
   <header class="backoffice-page-intro">
-    <p class="backoffice-eyebrow">Интеграция</p><h1>МойСклад</h1>
-    <p>Товары, цены и передача заявок. Действия выполняются в фоне; обновите страницу, чтобы увидеть результат.</p>
+    <h1>МойСклад</h1>
+    <p>Действия выполняются в фоне; обновите страницу, чтобы увидеть результат.</p>
     {% if request.user.is_superuser %}<p><a class="backoffice-content-link" href="{% url 'admin:moysklad_technical' %}">Технические настройки и диагностика</a></p>{% endif %}
   </header>
   {% if not configured %}
@@ -24,7 +24,7 @@
       <div class="moysklad-audit">
       <h3>Опубликованные карточки без связи или с блокировкой: {{ audit_count }}</h3>
       <p class="backoffice-help">Проверьте источник каждой карточки. Снятие блокировки выполняется отдельно после восстановления источника.</p>
-      <ul class="backoffice-dashboard-list">{% for product in audit_products %}<li><a href="{% url 'admin:catalog_product_change' product.pk %}">{{ product.name }}</a> — {% if product.integration_block_reason %}заблокирована{% else %}нет связи{% endif %}</li>{% empty %}<li>Таких карточек нет.</li>{% endfor %}</ul>
+      <ul class="backoffice-dashboard-list">{% for product in audit_products %}<li><a href="{% url 'admin:catalog_product_change' product.pk %}">{{ product.name }}</a> ({% if product.integration_block_reason %}заблокирована{% else %}нет связи{% endif %})</li>{% empty %}<li>Таких карточек нет.</li>{% endfor %}</ul>
       {% if audit_count > 30 %}<p><a class="backoffice-content-link" href="{% url 'admin:catalog_product_changelist' %}?moysklad=audit">Все карточки для проверки</a></p>{% endif %}
       </div>
     </section>

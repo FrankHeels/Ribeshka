@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.shortcuts import redirect
 
-from content.consent_revisions import get_consent_revision
+from content.consent_revisions import get_form_consent_revision
 from integrations.public_forms import (
     PublicFormRateLimited,
     consume_public_form_rate_limit,
@@ -68,7 +68,7 @@ def submit_wholesale_request(request):
             return private_no_store(response)
 
     consent_revision = (
-        get_consent_revision(claim["consent_revision_id"])
+        get_form_consent_revision(claim["consent_revision_id"])
         if claim is not None
         else None
     )

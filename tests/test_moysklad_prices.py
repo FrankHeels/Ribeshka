@@ -392,6 +392,98 @@ class MoySkladCatalogPriceTests(TestCase):
         self.assertEqual(first.status, MoySkladSyncRun.Status.RUNNING)
         self.assertEqual(MoySkladTask.objects.filter(sync_run=first, kind="catalog_sync", status="pending").count(), 1)
 
+    def test_catalog_imports_new_sources_only_with_positive_configured_retail_price(self):
+        from integrations.models import MoySkladProduct
+        from integrations.moysklad.catalog_sync import process_catalog_task, start_catalog_sync
+        from integrations.moysklad.queue import claim_task
+
+        priced = product_payload(price="125.50")
+        zero_retail = product_payload(price="0.00")
+        other_price = product_payload(price="300.00", price_type_id=uuid.uuid4())["salePrices"][0]
+        zero_retail["salePrices"].append(other_price)
+        other_price_only = product_payload(price="300.00", price_type_id=uuid.uuid4())
+        no_prices = product_payload()
+        no_prices.pop("salePrices")
+        negative_retail = product_payload(price="-1.00")
+        invalid_unit_without_price = product_payload(unit_id=UNIT_PIECE_ID)
+        invalid_unit_without_price.pop("salePrices")
+        rows = [priced, zero_retail, other_price_only, no_prices, negative_retail, invalid_unit_without_price]
+        run = start_catalog_sync(actor=self.owner)
+        task = claim_task(kinds=("catalog_sync",))
+        client = Mock(get=Mock(return_value={
+            "rows": rows, "meta": {"size": len(rows), "limit": 100, "offset": 0},
+        }))
+
+        self.assertEqual(process_catalog_task(task, client=client), "success")
+
+        run.refresh_from_db()
+        self.assertEqual(run.processed_count, len(rows))
+        self.assertEqual(run.error_count, 0)
+        self.assertEqual(set(run.cursor["seen"]), {row["id"] for row in rows})
+        self.assertEqual(list(MoySkladProduct.objects.values_list("external_id", flat=True)),
+                         [uuid.UUID(priced["id"])])
+        self.assertEqual(MoySkladProduct.objects.get().last_checked_price, Decimal("125.50"))
+        self.assertEqual(client.get.call_count, 1)
+
+    def test_catalog_candidate_losing_retail_price_keeps_identity_and_can_recover(self):
+        from integrations.moysklad.catalog_sync import process_catalog_task, start_catalog_sync, upsert_product
+        from integrations.moysklad.queue import claim_task
+
+        source = upsert_product(product_payload(price="125.50"))
+        original_pk = source.pk
+        for price, hour, expected in (("0.00", "11", None), ("145.25", "12", Decimal("145.25"))):
+            with self.subTest(price=price):
+                row = product_payload(source.external_id, price=price, updated=f"2026-10-15 {hour}:00:00.000")
+                run = start_catalog_sync(actor=self.owner)
+                task = claim_task(kinds=("catalog_sync",))
+                client = Mock(get=Mock(return_value={
+                    "rows": [row], "meta": {"size": 1, "limit": 100, "offset": 0},
+                }))
+
+                self.assertEqual(process_catalog_task(task, client=client), "success")
+
+                source.refresh_from_db()
+                run.refresh_from_db()
+                self.assertEqual(source.pk, original_pk)
+                self.assertIsNone(source.product_id)
+                self.assertIsNone(source.deleted_at)
+                self.assertEqual(source.last_checked_price, expected)
+                self.assertEqual(source.last_error_code, "invalid_price" if expected is None else "")
+                self.assertEqual(run.processed_count, 1)
+                self.assertEqual(run.error_count, 0)
+                self.assertEqual(client.get.call_count, 1)
+
+    def test_catalog_keeps_linked_source_and_reads_details_when_retail_price_disappears(self):
+        from integrations.moysklad.catalog_sync import process_catalog_task, start_catalog_sync
+        from integrations.moysklad.queue import claim_task
+
+        source = self._linked_source(uuid.uuid4())
+        original_product_id = source.product_id
+        for missing_price in (False, True):
+            with self.subTest(missing_price=missing_price):
+                row = product_payload(source.external_id, price="0.00")
+                if missing_price:
+                    row["salePrices"] = []
+                run = start_catalog_sync(actor=self.owner)
+                task = claim_task(kinds=("catalog_sync",))
+                client = Mock(get=Mock(side_effect=[
+                    {"rows": [row], "meta": {"size": 1, "limit": 100, "offset": 0}}, row,
+                ]))
+
+                self.assertEqual(process_catalog_task(task, client=client), "partial")
+
+                source.refresh_from_db()
+                source.product.refresh_from_db()
+                run.refresh_from_db()
+                self.assertEqual(source.product_id, original_product_id)
+                self.assertIsNone(source.deleted_at)
+                self.assertEqual(source.product.price_per_kg, Decimal("90.00"))
+                self.assertEqual(source.last_checked_price, Decimal("125.50"))
+                self.assertEqual(source.last_error_code, "missing_price" if missing_price else "invalid_price")
+                self.assertEqual(run.error_count, 1)
+                self.assertEqual(client.get.call_count, 2)
+                self.assertEqual(client.get.call_args.args[0], f"entity/product/{source.external_id}")
+
     # Ошибка следующей страницы не подтверждает глобальное исчезновение:
     # прежняя внешняя запись остаётся активной, а ручной run завершается ошибкой.
     def test_incomplete_catalog_pagination_does_not_mark_missing_products_deleted(self):

@@ -16,30 +16,18 @@ LEGAL_DOCUMENTS = {
         "route": "content:privacy",
         "title": "Политика обработки персональных данных",
         "description": "Правила обработки персональных данных на сайте «Калининградская рыбёшка».",
-        "draft_notice": (
-            "Проект документа: поля в фигурных скобках не заполнены; реквизиты и условия обработки "
-            "требуют уточнения перед применением."
-        ),
     },
     "consent": {
         "filename": "personal-data-consent.md",
         "route": "content:personal_data_consent",
         "title": "Согласие на обработку персональных данных",
         "description": "Текст согласия на обработку данных для рассмотрения розничной заявки или оптового запроса.",
-        "draft_notice": (
-            "Проект документа: поля в фигурных скобках не заполнены; реквизиты и условия обработки "
-            "требуют уточнения перед применением."
-        ),
     },
     "metrica": {
         "filename": "yandex-metrica-consent.md",
         "route": "content:yandex_metrica_consent",
         "title": "Согласие на обработку персональных данных с помощью Яндекс Метрики",
-        "description": "Проект отдельного согласия на будущую обработку данных с помощью Яндекс Метрики.",
-        "draft_notice": (
-            "Проект для будущего подключения: Яндекс Метрика на сайте пока не используется. "
-            "Поля в фигурных скобках и настройки счётчика нужно проверить до его запуска."
-        ),
+        "description": "Сведения о статусе Яндекс Метрики на сайте «Калининградская рыбёшка».",
     },
 }
 
@@ -54,6 +42,7 @@ _DOCUMENTS_BY_PATH = {
 }
 _MARKDOWN_LINK_TARGET = re.compile(r"(?<=\]\()(?P<target>[^)\s]+)")
 _LEADING_TITLE = re.compile(r"\A(?:\ufeff)?#\s+[^\r\n]*(?:\r?\n)+")
+_PLACEHOLDER = re.compile(r"\{\{[A-Z_]+\}\}")
 _TABLE_ELEMENT = re.compile(r"<table>.*?</table>", re.DOTALL)
 _TABLE_HEADER = re.compile(r"<th(?=[\s>])")
 
@@ -93,6 +82,10 @@ def read_legal_document_source(key):
     return source_path.read_bytes().decode("utf-8")
 
 
+def has_unfilled_fields(source):
+    return _PLACEHOLDER.search(source) is not None
+
+
 def render_legal_document(key, *, source=None):
     """Return display metadata and safe HTML for one allowlisted Markdown source."""
     document = LEGAL_DOCUMENTS[key]
@@ -108,13 +101,17 @@ def render_legal_document(key, *, source=None):
     rendered = _TABLE_HEADER.sub('<th scope="col"', rendered)
     rendered = _TABLE_ELEMENT.sub(
         '<div class="legal-table-wrap" role="region" tabindex="0" '
-        'aria-label="Таблица документа, прокручивается по горизонтали">\g<0></div>',
+        r'aria-label="Таблица документа, прокручивается по горизонтали">\g<0></div>',
         rendered,
     )
 
     return {
         "title": document["title"],
         "description": document["description"],
-        "draft_notice": document["draft_notice"],
+        "draft_notice": (
+            "В этом тексте есть незаполненные реквизиты."
+            if has_unfilled_fields(source)
+            else ""
+        ),
         "html": mark_safe(rendered),
     }

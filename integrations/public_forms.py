@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import re
 import uuid
+from datetime import timedelta
 from functools import wraps
 
 from django.conf import settings
@@ -214,6 +215,32 @@ def consume_public_form_rate_limit(request, form_kind, *, using="default"):
             raise PublicFormRateLimited
         bucket.request_count += 1
         bucket.save(using=using, update_fields=("request_count",))
+
+
+def cleanup_public_form_rate_limits(*, using="default", now=None, batch_size=1000):
+    """Delete one bounded batch of expired buckets without waiting on busy rows."""
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 1000:
+        raise ValueError("Batch size must be an integer from 1 to 1000.")
+    if connections[using].vendor != "postgresql":
+        raise ImproperlyConfigured("Публичные заявки требуют PostgreSQL.")
+    now = now if now is not None else timezone.now()
+    window_seconds = max(1, int(getattr(settings, "PUBLIC_FORM_RATE_WINDOW_SECONDS", 3600)))
+    cutoff = now - timedelta(seconds=window_seconds)
+
+    from .models import PublicFormRateLimit
+
+    with transaction.atomic(using=using):
+        expired = PublicFormRateLimit.objects.using(using).filter(window_started_at__lte=cutoff)
+        bucket_ids = list(
+            expired.select_for_update(skip_locked=True)
+            .order_by("window_started_at", "pk")
+            .values_list("pk", flat=True)[:batch_size]
+        )
+        if not bucket_ids:
+            return 0
+        # Materialize IDs while locked, then delete before releasing the locks.
+        removed, _ = expired.filter(pk__in=bucket_ids).delete()
+        return removed
 
 
 def clean_public_phone(value):

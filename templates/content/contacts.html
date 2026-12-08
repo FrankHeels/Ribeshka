@@ -7,11 +7,10 @@
     {% include "partials/hero-photo.html" %}
     {% include "partials/breadcrumbs.html" %}
     <h1 id="contacts-title">{{ page_title }}</h1>
-    <p>Поможем выбрать рыбу и согласовать получение заказа.</p>
   </header>
   <div class="contact-layout">
   <section class="contacts-panel cream-panel" aria-labelledby="contact-details-title">
-    <h2 id="contact-details-title">Наши контакты</h2>
+    <h2 id="contact-details-title">Связаться с нами</h2>
     <div class="contacts-grid">
       <div class="contacts-primary">
         {% if site_settings.phone_primary %}<div class="contact-detail">
@@ -36,6 +35,28 @@
     </div>
     {% include "partials/site-links.html" %}
     {% if not site_settings.phone_primary and not site_settings.email and not site_settings.address and not site_settings.opening_hours and not site_links %}<p class="contacts-empty">{{ content_notice }}</p>{% endif %}
+    <section class="seller-details" aria-labelledby="seller-details-title">
+      <h3 id="seller-details-title">Сведения о продавце</h3>
+      <p class="seller-name">Индивидуальный предприниматель Доменя Дмитрий Ростиславович</p>
+      <dl class="seller-registration">
+        <div><dt>ИНН</dt><dd>391300026536</dd></div>
+        <div><dt>ОГРНИП</dt><dd>323390000050196</dd></div>
+      </dl>
+      <div class="seller-claims">
+        <h4>Обращения и претензии</h4>
+        <dl class="seller-claims-channels">
+          <div>
+            <dt>Электронная почта</dt>
+            <dd><a href="mailto:domenia@list.ru">domenia@list.ru</a></dd>
+          </div>
+          <div>
+            <dt>Почтовый адрес</dt>
+            <dd>238340, Калининградская область, г.о. Светловский, г. Светлый, б-р Нахимова, д. 1</dd>
+          </div>
+        </dl>
+        <p class="seller-claims-note">Претензию можно отправить в свободной форме. Укажите требование и адрес электронной почты или почтовый адрес для ответа.</p>
+      </div>
+    </section>
   </section>
   <section class="contact-map-section cream-panel" aria-labelledby="contact-map-title" data-contact-map>
     <div class="contact-map-heading">
@@ -45,7 +66,7 @@
     <div class="contact-map-frame">
       <div id="contact-map" class="contact-map-canvas" role="region" aria-label="Карта: {{ contact_location.address }}" hidden></div>
       <div class="contact-map-fallback" data-map-fallback>
-        <p role="status" data-map-status>Интерактивная карта сейчас недоступна. Адрес: {{ contact_location.address }}.</p>
+        <p role="status" data-map-status>Интерактивная карта сейчас недоступна.</p>
         <a href="{{ contact_location.map_url }}" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах</a>
         <noscript><p>Для интерактивной карты включите JavaScript или воспользуйтесь ссылкой выше.</p></noscript>
       </div>
@@ -58,13 +79,13 @@
     </div>
   </section>
   </div>
-  <section class="contact-pickup"><h2>Самовывоз — по договорённости</h2><p>Перед приездом согласуйте место и время получения с менеджером.</p><a class="text-link" href="{% url 'content:delivery' %}">Доставка и самовывоз</a></section>
+  <section class="contact-pickup"><h2>Самовывоз по договорённости</h2><p>Перед приездом согласуйте место и время получения с менеджером.</p><a class="text-link" href="{% url 'content:delivery' %}">Доставка и самовывоз</a></section>
 {% endblock %}
 
 {% block scripts %}
   {% if yandex_maps_api_key %}
     {{ yandex_maps_api_key|json_script:"yandex-maps-api-key" }}
     {{ contact_location|json_script:"contact-map-location" }}
-    <script type="module" src="{% static 'js/contact-map.js' %}?v=2026-10-19-2"></script>
+    <script type="module" src="{% static 'js/contact-map.js' %}?v=2026-11-22-unslop-ui"></script>
   {% endif %}
 {% endblock %}

@@ -20,10 +20,10 @@ class CartWeightForm(forms.Form):
         error_messages={
             "required": "Укажите желаемый вес.",
             "invalid": "Введите вес целым числом в килограммах.",
-            "max_digits": "Максимальный вес — 99 999 кг.",
+            "max_digits": "Укажите вес до 99 999 кг.",
             "max_decimal_places": INVALID_WEIGHT_MESSAGE,
-            "min_value": "Минимальный вес — 1 кг.",
-            "max_value": "Максимальный вес — 99 999 кг.",
+            "min_value": "Укажите вес от 1 кг.",
+            "max_value": "Укажите вес до 99 999 кг.",
         },
     )
 

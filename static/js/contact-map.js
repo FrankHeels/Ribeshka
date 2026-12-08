@@ -23,7 +23,7 @@ if (section && keyElement && locationElement) {
     fallback.hidden = false;
     section.setAttribute("aria-busy", "false");
     section.dataset.mapState = "error";
-    status.textContent = "Не удалось загрузить карту. Адрес и ссылка на Яндекс Карты доступны ниже.";
+    status.textContent = "Не удалось загрузить карту.";
   }
 
   async function init() {

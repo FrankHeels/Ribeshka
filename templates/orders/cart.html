@@ -4,7 +4,6 @@
 {% block content %}
   <header class="page-heading">
     <h1>Корзина</h1>
-    <p>Укажите желаемый вес в килограммах. Суммы предварительные.</p>
   </header>
   <div data-cart>
     <div data-cart-notices>
@@ -57,7 +56,6 @@
             <strong class="cart-total-value" data-cart-total-value{% if not cart_total_is_valid %} aria-hidden="true"{% endif %}>{% if cart_total_is_valid %}{{ cart_total|floatformat:2 }} ₽{% else %}—{% endif %}</strong>
             <span class="visually-hidden" data-cart-total-status role="status" aria-live="polite">{% if not cart_total_is_valid %}Предварительная сумма недоступна. Проверьте вес позиций.{% endif %}</span>
           </p>
-          <p class="cart-delivery-note">Доставка — по согласованию</p>
           <p class="muted-copy">Наличие, фактический вес, стоимость доставки и окончательную сумму подтвердит менеджер.</p>
         </aside>
         </div>
@@ -110,9 +108,9 @@
               {% if field_errors.pickup_method %}<p class="field-error" id="pickup-method-error">{{ field_errors.pickup_method.0 }}</p>{% endif %}
             </fieldset>
             <div class="field delivery-address" data-delivery-address>
-              <label for="id_address">Адрес доставки <span class="field-hint">нужен при доставке</span></label>
+              <label for="id_address">Адрес доставки</label>
               <textarea id="id_address" name="address" maxlength="255" rows="2" autocomplete="street-address" aria-describedby="{% if field_errors.address %}address-help address-error{% else %}address-help{% endif %}" {% if field_errors.address %}aria-invalid="true"{% endif %}>{{ values.address|default_if_none:'' }}</textarea>
-              <p class="field-help" id="address-help">Для самовывоза оставьте это поле пустым. Адрес и условия доставки подтвердит продавец.</p>
+              <p class="field-help" id="address-help">Укажите адрес, если выбрали доставку.</p>
               {% if field_errors.address %}<p class="field-error" id="address-error">{{ field_errors.address.0 }}</p>{% endif %}
             </div>
             <div class="field">
@@ -137,7 +135,6 @@
       {% else %}
         <div class="empty-state" role="status">
           <h2>Корзина пуста</h2>
-          <p>Выберите товары из ассортимента на главной странице.</p>
           <a class="button button-primary" href="{% url 'home' %}#assortment">Посмотреть ассортимент</a>
         </div>
       {% endif %}

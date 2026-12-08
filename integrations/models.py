@@ -124,6 +124,9 @@ class PublicFormRateLimit(models.Model):
     class Meta:
         verbose_name = "ограничение публичной формы"
         verbose_name_plural = "ограничения публичных форм"
+        indexes = [
+            models.Index(fields=("window_started_at", "id"), name="public_form_rate_expiry_idx"),
+        ]
 
     def __str__(self):
         return self.bucket_key

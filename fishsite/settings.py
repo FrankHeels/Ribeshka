@@ -149,6 +149,7 @@ NOTIFICATION_BACKEND = _environment.get(
     "integrations.notifications.smtp.SMTPNotificationBackend",
 )
 NOTIFICATION_TO_EMAIL = _environment.get("NOTIFICATION_TO_EMAIL", "")
+NOTIFICATION_REQUEST_COPY_EMAIL = _environment.get("NOTIFICATION_REQUEST_COPY_EMAIL", "")
 NOTIFICATION_MAX_ATTEMPTS = _integer_environment_setting("NOTIFICATION_MAX_ATTEMPTS", "5")
 NOTIFICATION_RETRY_BASE_SECONDS = _integer_environment_setting("NOTIFICATION_RETRY_BASE_SECONDS", "30")
 NOTIFICATION_RETRY_MAX_SECONDS = _integer_environment_setting("NOTIFICATION_RETRY_MAX_SECONDS", "3600")
@@ -297,7 +298,7 @@ UNFOLD = {
     "SHOW_VIEW_ON_SITE": False,
     # Resolve static URLs after app loading. ``STATIC_URL`` is relative in
     # local installs, so make admin assets root-relative for /admin/ routes.
-    "STYLES": [lambda request: static("admin/backoffice.css") + "?v=2026-10-21-1"],
+    "STYLES": [lambda request: static("admin/backoffice.css") + "?v=2026-11-22-unslop-ui"],
     "SCRIPTS": [lambda request: static("admin/theme-default.js") + "?v=2026-10-12-1"],
     "COLORS": {
         "primary": {
@@ -328,7 +329,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Товары", "icon": "inventory_2", "link": "/admin/catalog/product/", "permission": lambda request: request.user.has_perm("catalog.view_product")},
                     {"title": "Категории", "icon": "category", "link": "/admin/catalog/category/", "permission": lambda request: request.user.has_perm("catalog.view_category")},
-                    {"title": "Рекомендуемые товары", "icon": "star", "link": "/admin/content/homepagerecommendation/", "permission": lambda request: request.user.has_perm("content.change_homepagerecommendation")},
+                    {"title": "Хиты продаж", "icon": "star", "link": "/admin/content/homepagerecommendation/", "permission": lambda request: request.user.has_perm("content.change_homepagerecommendation")},
                 ],
             },
             {

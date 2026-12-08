@@ -5,24 +5,19 @@
 
 | Задача | Документ |
 |---|---|
-| Локальная Ubuntu VM на Docker Compose | [Compose](../deployment-compose.md) |
-| Показ страниц на локальном компьютере | [Локальная демонстрация](../local-demo-commands.md) |
-| Публичный VPS, первый запуск, обновление, откат и восстановление | [Целевая спецификация публичного деплоя](../public-deployment-spec.md) |
-| PR, CI, GHCR, автоматический выпуск и revert | [CI/CD](../ci-cd.md) |
-| Фактический запуск VPS и смена домена | [Приёмка 23–24 октября](../deployment-2026-10-23.md), [перенос 25 октября](../domain-migration-2026-10-25.md) |
-| Согласованный backup/restore PostgreSQL и media | [Контракт копий и восстановления](../backup-restore.md) |
-| Outbox, SMTP и worker | [Уведомления](notifications.md); ручная проверка реальной отправки — [Mail.ru](../mailru-smtp-practical-test.md) |
-| Изолированная PostgreSQL для автотестов | [Тестовое окружение](../test-environment.md) |
-| Панель владельца и роли | [Руководство кабинета](../backoffice.md) |
-| МойСклад | [Эксплуатация интеграции](../moysklad-operations.md) |
+| Локальная Ubuntu VM на Docker Compose | [Compose](../operations/deployment-compose.md) |
+| Показ страниц на локальном компьютере | [Локальная демонстрация](../development/local-demo-commands.md) |
+| Публичный VPS и ручной bootstrap | [Целевая спецификация](../operations/public-deployment-spec.md), [порядок bootstrap](../../deploy/production/README.md) |
+| PR, CI, GHCR, автоматический выпуск и revert | [CI/CD](../operations/ci-cd.md) |
+| Фактический запуск VPS и смена домена | [Приёмка 23–24 октября](../operations/deployment-2026-10-23.md), [перенос 25 октября](../operations/domain-migration-2026-10-25.md) |
+| Согласованный backup/restore PostgreSQL и media | [Контракт копий и восстановления](../operations/backup-restore.md) |
+| Outbox, SMTP и worker | [Уведомления](notifications.md); ручная проверка реальной отправки — [Mail.ru](../operations/mailru-smtp-practical-test.md) |
+| Изолированная PostgreSQL для автотестов | [Тестовое окружение](../development/test-environment.md) |
+| Панель владельца и роли | [Руководство кабинета](../product/backoffice.md) |
+| МойСклад | [Эксплуатация интеграции](../moysklad/moysklad-operations.md) |
 
-## Текущее состояние
-
-Локальный Compose поднимает PostgreSQL, Django/Gunicorn, Nginx, доступный только по HTTP и
-отдельные профили worker. Это конфигурация для частной VM; она не выполняет production-деплой.
-На VPS отдельно работает production-стек по протоколам выше. Его Compose теперь хранится в
-`deploy/production/`; автоматический агент включается только после условий первого выпуска
-из [инструкции CI/CD](../ci-cd.md). Фактический статус проверяй на сервере, а не по наличию файлов.
+Локальный Compose предназначен для частной VM; production-конфигурация находится в
+`deploy/production/`. Фактический статус и версию проверяй в целевом окружении.
 
 Параметры окружения смотри в шаблонах [локальной разработки](../../.env.example) и
 [Compose](../../.env.compose.example). Секреты храни только в локальном .env с закрытыми правами
