@@ -1,4 +1,4 @@
-"""Configure solo/private-Free delivery, or explicitly opt into paid main rulesets."""
+"""Configure explicit private-Free, public-CI or reviewed main delivery."""
 import argparse
 import json
 import subprocess
@@ -14,7 +14,7 @@ def api(repository, path, body=None, method=None):
     return json.loads(result.stdout)
 
 
-def rulesets(app_id):
+def rulesets(app_id, *, require_review=True):
     base = {"target": "branch", "enforcement": "active",
             "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}}}
     return [
@@ -24,8 +24,8 @@ def rulesets(app_id):
             {"actor_id": app_id, "actor_type": "Integration", "bypass_mode": "always"}],
             "rules": [
                 {"type": "pull_request", "parameters": {
-                    "required_approving_review_count": 1, "dismiss_stale_reviews_on_push": True,
-                    "require_code_owner_review": False, "require_last_push_approval": True,
+                    "required_approving_review_count": 1 if require_review else 0, "dismiss_stale_reviews_on_push": True,
+                    "require_code_owner_review": False, "require_last_push_approval": require_review,
                     "required_review_thread_resolution": True, "allowed_merge_methods": ["squash"],
                 }},
                 {"type": "required_status_checks", "parameters": {
@@ -39,14 +39,14 @@ def rulesets(app_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository", default="FrankHeels/Ribeshka")
-    parser.add_argument("--policy", choices=("private-free", "protected"), default="private-free")
+    parser.add_argument("--policy", choices=("private-free", "public-ci", "protected"), default="private-free")
     parser.add_argument("--app-id", type=int, required=True)
     parser.add_argument("--bot-login", required=True)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.app_id <= 0 or not args.bot_login.endswith("[bot]"):
         parser.error("A real rollback App ID and bot login are required")
-    desired = rulesets(args.app_id) if args.policy == "protected" else []
+    desired = rulesets(args.app_id, require_review=args.policy == "protected") if args.policy != "private-free" else []
     merge_settings = {"allow_squash_merge": True, "allow_merge_commit": False, "allow_rebase_merge": False}
     if args.dry_run:
         print(json.dumps({"policy": args.policy, "merge_settings": merge_settings,
@@ -65,6 +65,8 @@ def main():
                     "--body", args.bot_login], check=True, stdout=subprocess.DEVNULL)
     if args.policy == "protected":
         print("main requires fresh review and CI; only the rollback App bypasses PR/CI. Force push/deletion have no bypass.")
+    elif args.policy == "public-ci":
+        print("Public CI: main requires squash PRs and strict Actions CI; rollback App bypass configured.")
     else:
         print("Private Free: squash merges and rollback identity configured. main has no GitHub-enforced push/review protection; the host verifies PR and CI admission.")
 
