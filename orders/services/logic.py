@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
-from django.core.exceptions import ObjectDoesNotExist
 from typing import TYPE_CHECKING
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.utils.crypto import salted_hmac
 
 if TYPE_CHECKING:
     from ..models import Order
@@ -41,14 +44,21 @@ def cart_line_snapshot(product, product_id, weight):
     }
 
 
+def retail_cart_fingerprint(items):
+    """Commit to the ordered cart, including private mapping data, without publishing it."""
+    canonical = json.dumps(items, sort_keys=True, separators=(",", ":"))
+    digest = salted_hmac("fishsite.retail-cart.v1", canonical, algorithm="sha256")
+    return {"digest": digest.hexdigest()}
+
+
 def retail_snapshot_for_state(state):
-    """Build the stable, displayable cart snapshot that is signed into the form."""
+    """Fingerprint the same cart fields that are later checked under database locks."""
     items = []
     for item in sorted(state.items, key=lambda entry: int(entry["key"])):
         items.append(
             cart_line_snapshot(item["product"], item["key"], item["weight_display"])
         )
-    return {"items": items}
+    return retail_cart_fingerprint(items)
 
 
 def retail_submission_rejection(

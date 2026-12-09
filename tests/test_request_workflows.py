@@ -23,7 +23,7 @@ from catalog.models import Category, Product
 from catalog.pricing import change_product_price
 from content.models import ConsentRevision
 from inquiries.models import Inquiry
-from integrations.models import NotificationOutbox
+from integrations.models import MoySkladProduct, NotificationOutbox
 from orders.cart import CART_SESSION_KEY
 from orders.models import Order
 
@@ -278,6 +278,69 @@ class PrimaryRequestWorkflowTests(TestCase):
         self.assertContains(archived_page, "Архивный текст редакции до изменения.")
         self.assertNotContains(archived_page, "Новый текст после изменения Markdown.")
         self.assertNotEqual(self.revision_id(new_page.context["submission"]), old_revision_id)
+
+    def test_recalculated_form_requires_the_revision_displayed_next_to_the_checkbox(self):
+        self.add(self.client)
+        shown = self.submission(self.client)
+        with patch("content.consent_revisions.read_legal_document_source", return_value="# Новая редакция"):
+            fresh = self.submission(self.client)
+            self.assertNotEqual(shown["consent_url"], fresh["consent_url"])
+            for old_url in (shown["consent_url"], ""):
+                with self.subTest(old_url=old_url):
+                    response = self.client.post(
+                        reverse("orders:cart"), self.retail_data(fresh, consent_url=old_url)
+                    )
+                    self.assertEqual(response.status_code, 400)
+                    self.assertFalse(response.context["values"]["consent"])
+                    self.assertContains(response, f'value="{fresh["consent_url"]}"', status_code=400)
+                    self.assert_no_retail_request(fresh)
+            self.assertEqual(self.client.post(reverse("orders:cart"), self.retail_data(fresh)).status_code, 302)
+        self.assertEqual(Order.objects.get().privacy_consent_revision.revision_id, self.revision_id(fresh))
+
+
+    def test_open_legacy_form_is_renewed_but_an_accepted_key_still_returns_its_receipt(self):
+        self.add(self.client)
+        submission = self.submission(self.client)
+        salt = "fishsite.public-form.retail"
+        previous = signing.loads(submission["submission_token"], salt=salt)
+        previous["snapshot"] = {"items": []}
+        legacy = self.retail_data(submission, submission_token=signing.dumps(previous, salt=salt))
+        del legacy["consent_url"]
+        renewed = self.client.post(reverse("orders:cart"), legacy)
+        self.assertEqual(renewed.status_code, 400)
+        self.assertFalse(renewed.context["values"]["consent"])
+        self.assertNotEqual(renewed.context["submission"]["submission_token"], legacy["submission_token"])
+        self.assert_no_retail_request(submission)
+
+        accepted = self.client.post(reverse("orders:cart"), self.retail_data(submission))
+        replay = self.client.post(reverse("orders:cart"), legacy)
+        self.assertEqual((accepted.status_code, replay.status_code), (302, 302))
+        self.assertEqual(accepted.url, replay.url)
+        self.assertEqual(Order.objects.count(), 1)
+
+
+    def test_cart_token_hides_mapping_and_still_requires_confirmation_when_mapping_changes(self):
+        source = MoySkladProduct.objects.create(
+            product=self.product, account_id=uuid.uuid4(), unit_id=uuid.uuid4(), external_id=uuid.uuid4(),
+        )
+        self.add(self.client)
+        shown = self.submission(self.client)
+        salt = "fishsite.public-form.retail"
+        payload = signing.loads(shown["submission_token"], salt=salt)
+        self.assertEqual(set(payload["snapshot"]), {"digest"})
+        self.assertRegex(payload["snapshot"]["digest"], r"^[0-9a-f]{64}$")
+        source.unit_id = uuid.uuid4()
+        source.save(update_fields=["unit_id"])
+        conflict = self.client.post(reverse("orders:cart"), self.retail_data(shown))
+        self.assertEqual(conflict.status_code, 409)
+        self.assert_no_retail_request(shown)
+        fresh = conflict.context["submission"]
+        renewed = signing.loads(fresh["submission_token"], salt=salt)
+        self.assertNotEqual(payload["snapshot"], renewed["snapshot"])
+        response = self.client.post(reverse("orders:cart"), self.retail_data(fresh, confirm_updated_cart="yes"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Order.objects.get().items.get().unit_id_snapshot, source.unit_id)
+
 
     def test_retail_and_wholesale_require_fresh_consent_for_legacy_draft(self):
         draft = ConsentRevision.objects.create(text="# Согласие\n\nОператор {{OPERATOR_FULL_NAME}}.")

@@ -80,6 +80,13 @@ class StaffLoginView(LoginView):
         (LoginView.BACKUP_STEP, StaffBackupTokenForm),
     )
 
+    def get_form_list(self):
+        forms = super().get_form_list()
+        # LoginView selects the device's form again when it builds the token step.
+        if forms.get(self.TOKEN_STEP) is AuthenticationTokenForm:
+            return {**forms, self.TOKEN_STEP: StaffAuthenticationTokenForm}
+        return forms
+
     def done(self, form_list, **kwargs):
         response = super().done(form_list, **kwargs)
         if getattr(self.get_user(), "otp_device", None) is None:

@@ -16,7 +16,7 @@ from ..cart.state import (
     set_stored_lines,
 )
 from ..models import Order, OrderItem
-from .logic import cart_line_snapshot
+from .logic import cart_line_snapshot, retail_cart_fingerprint
 
 
 def lock_retail_submission(key, *, using="default"):
@@ -75,7 +75,7 @@ def load_locked_cart_snapshot(request, *, using):
         snapshots.append((product, weight, raw_weight, valid_weight))
 
     return (
-        {"items": snapshot_items},
+        retail_cart_fingerprint(snapshot_items),
         snapshots,
         has_unavailable,
         has_invalid_weight or had_invalid_lines,
