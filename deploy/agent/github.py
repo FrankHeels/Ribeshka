@@ -249,20 +249,54 @@ class GitHub:
             if repository["full_name"] != self.config["repository"] or not repository["private"]:
                 raise ValueError("Expected the configured private repository")
             return
-        if policy != "protected":
+        if policy not in {"protected", "public-ci"}:
             raise ValueError("Explicit repository policy required")
+        if policy == "public-ci":
+            repository = self.api("")
+            if (repository.get("full_name") != self.config["repository"] or repository.get("private") is not False
+                    or repository.get("allow_squash_merge") is not True
+                    or repository.get("allow_merge_commit") is not False
+                    or repository.get("allow_rebase_merge") is not False):
+                raise ValueError("Expected the configured public repository with squash-only merging")
         rules = self.api("/rules/branches/main")
         by_type = {rule["type"]: rule for rule in rules}
         if not {"pull_request", "required_status_checks", "non_fast_forward", "deletion"} <= by_type.keys():
             raise ValueError("Required main protection is absent")
         review = by_type["pull_request"]["parameters"]
         checks = by_type["required_status_checks"]["parameters"]
-        if (review["required_approving_review_count"] < 1 or not review["dismiss_stale_reviews_on_push"]
-                or not review["require_last_push_approval"] or not checks["strict_required_status_checks_policy"]
+        if (policy == "protected" and (review["required_approving_review_count"] < 1
+                or not review["dismiss_stale_reviews_on_push"] or not review["require_last_push_approval"])
+                or not checks["strict_required_status_checks_policy"]
                 or not any(c["context"] == "CI required" for c in checks["required_status_checks"])):
             raise ValueError("main protection is weaker than the deployment contract")
+        if policy == "public-ci" and (review.get("allowed_merge_methods") != ["squash"] or not any(
+                c.get("context") == "CI required" and c.get("integration_id") == 15368
+                for c in checks["required_status_checks"])):
+            raise ValueError("main requires squash PRs and GitHub Actions CI")
         # Verify the one bypass is the dedicated rollback App, never a human/admin.
         rulesets = self.api("/rulesets?per_page=100")
+        if policy == "public-ci":
+            if len(rulesets) >= 100:
+                raise ValueError("Cannot verify a truncated ruleset list")
+            for name, required, bypass in (
+                ("FishSite no history rewrites", {"deletion", "non_fast_forward"}, []),
+                ("FishSite reviewed main", {"pull_request", "required_status_checks"}, [
+                    {"actor_id": self.config["app_id"], "actor_type": "Integration", "bypass_mode": "always"}]),
+            ):
+                managed = [r for r in rulesets if r["name"] == name]
+                if len(managed) != 1:
+                    raise ValueError("Managed main ruleset missing or ambiguous")
+                detail = self.api(f'/rulesets/{managed[0]["id"]}')
+                if (detail.get("target") != "branch" or detail.get("enforcement") != "active"
+                        or detail.get("conditions", {}).get("ref_name") != {
+                            "include": ["refs/heads/main"], "exclude": []}
+                        or not required <= {rule["type"] for rule in detail["rules"]}):
+                    raise ValueError("Managed ruleset does not enforce its main protections")
+                # GitHub omits this field for the App's read-only administration
+                # permission. The operator verifies bypasses with owner access.
+                if any("bypass_actors" in item and item["bypass_actors"] != bypass for item in (managed[0], detail)):
+                    raise ValueError("Unexpected main bypass actors")
+            return
         release_sets = [r for r in rulesets if r["name"] == "FishSite reviewed main"]
         if len(release_sets) != 1:
             raise ValueError("Managed main ruleset missing")
