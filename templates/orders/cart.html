@@ -121,6 +121,8 @@
             </div></div>
             <div class="retail-submit">
               <div class="retail-consent">
+                <input type="hidden" name="consent_url" value="{{ submission.consent_url }}">
+                <p class="field-hint" data-consent-updated hidden>Текст согласия изменился. Прочитайте новую редакцию и отметьте согласие ещё раз.</p>
                 <label class="choice consent-choice">
                   <input id="id_consent" type="checkbox" name="consent" value="yes" required {% if values.consent %}checked{% endif %} {% if field_errors.consent %}aria-invalid="true" aria-describedby="consent-error"{% endif %}>
                   <span>Даю <a href="{{ submission.consent_url }}">согласие на обработку персональных данных</a> для рассмотрения заявки.</span>
@@ -142,6 +144,6 @@
   </div>
 {% endblock %}
 {% block scripts %}
-  <script src="{% static 'js/cart.js' %}?v=2026-10-27-1" defer></script>
+  <script src="{% static 'js/cart.js' %}?v=2026-11-28-1" defer></script>
   <script src="{% static 'js/checkout.js' %}" defer></script>
 {% endblock %}

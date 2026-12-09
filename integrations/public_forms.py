@@ -54,10 +54,7 @@ def make_submission_fields(
     return {
         "submission_key": str(key),
         "submission_token": signing.dumps(payload, salt=f"fishsite.public-form.{form_kind}", compress=True),
-        "consent_url": reverse(
-            "content:consent_revision",
-            kwargs={"revision_id": revision_id},
-        ),
+        **consent_revision_display_fields(consent_revision),
     }
 
 

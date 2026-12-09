@@ -94,10 +94,12 @@ def submit_retail_request(request):
         if claim is not None
         else None
     )
-    if consent_revision is None:
-        claim = None
-
-    if claim is None:
+    consent_fields = consent_revision_display_fields(consent_revision) if consent_revision else {}
+    if (
+        consent_revision is None
+        or request.POST.get("consent_url") != consent_fields["consent_url"]
+        or "digest" not in claim["snapshot"]
+    ):
         state = get_cart_state(request)
         values["consent"] = False
         fresh_fields = retail_submission_fields(request, state)
@@ -109,14 +111,14 @@ def submit_retail_request(request):
                 request,
                 status=400,
                 values=values,
-                form_errors=["Форма устарела. Обновите страницу и повторите отправку."],
+                form_errors=["Форма обновлена. Проверьте данные, отметьте согласие и отправьте заявку ещё раз."],
                 submission=fresh_fields,
             )
         )
     submitted_fields = {
         "submission_key": request.POST.get("submission_key", ""),
         "submission_token": request.POST.get("submission_token", ""),
-        **consent_revision_display_fields(consent_revision),
+        **consent_fields,
     }
     if not form.is_valid():
         limited = _rate_limit_rejection(request, values, submitted_fields)

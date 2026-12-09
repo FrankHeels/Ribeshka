@@ -147,6 +147,14 @@
     const currentRequestForm = cart.querySelector("[data-retail-request-form]");
     const nextRequestForm = next.querySelector("[data-retail-request-form]");
     if (currentRequestForm && nextRequestForm) {
+      const displayedConsentUrl = currentRequestForm.elements.namedItem("consent_url").value;
+      const refreshedConsentUrl = nextRequestForm.elements.namedItem("consent_url").value;
+      if (displayedConsentUrl !== refreshedConsentUrl) {
+        const nextConsent = nextRequestForm.querySelector(".retail-consent");
+        nextConsent.querySelector('[name="consent"]').checked = false;
+        nextConsent.querySelector("[data-consent-updated]").hidden = false;
+        currentRequestForm.querySelector(".retail-consent").replaceWith(nextConsent);
+      }
       for (const name of ["submission_key", "submission_token"]) {
         const currentField = currentRequestForm.elements.namedItem(name);
         const nextField = nextRequestForm.elements.namedItem(name);
