@@ -17,6 +17,9 @@ from deploy.migration_policy import validate_added
 
 
 def apply_pending_migrations(executor):
+    executor.loader.check_consistent_history(executor.connection)
+    if executor.loader.detect_conflicts():
+        raise RuntimeError("Conflicting migration leaves require operator resolution")
     # Inspect upgraded dependencies as well as repository migrations.
     plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
     if not plan:
