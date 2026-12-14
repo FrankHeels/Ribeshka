@@ -1,11 +1,16 @@
 # Генерация фонов тёмного дерева
 
-Фоны созданы 27.09.2026 встроенным `image_gen`: оригинальные текстуры без изображений конкурентов, брендов, еды или товарных обещаний. Исходные PNG хранятся рядом с production WebP; изменено только кодирование. Размер обоих файлов — 1536 × 1024, качество WebP — 86.
+Фоны созданы 27.09.2026 встроенным `image_gen`: оригинальные текстуры без изображений конкурентов, брендов, еды или товарных обещаний. Исходные PNG хранятся рядом с production WebP; изменено только кодирование. Размер обоих файлов — 1536 × 1024, качество исходных WebP — 86.
 
 | Вариант | Файл сайта | Исходник |
 |---|---|---|
 | Дымчатый орех | `static/img/backgrounds/smoked-walnut.webp` | `static/img/backgrounds/smoked-walnut-source.png` |
 | Тёплый дуб | `static/img/backgrounds/roasted-oak.webp` | `static/img/backgrounds/roasted-oak-source.png` |
+
+Для фона страницы используется облегчённый вариант дымчатого ореха с теми же размерами.
+Сборка из корня проекта —
+`cwebp -m 6 -q 57 -metadata icc static/img/backgrounds/smoked-walnut-source.png -o static/img/backgrounds/smoked-walnut.webp`.
+PNG-исходник сохраняется. Копия с качеством 86 доступна в истории Git.
 
 ## Промпт 1 — smoked walnut
 

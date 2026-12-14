@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% load static %}
 
 {% block body_class %}about-page photo-page{% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -17,7 +16,7 @@
 
   <section class="company-story cream-panel" aria-labelledby="company-assortment-title">
     <figure class="company-story-image">
-      <img src="{% static 'img/about/seafood-table.webp' %}" width="1536" height="1024" alt="Копчёная скумбрия и ломтики солёной красной рыбы на деревянном столе" loading="lazy" decoding="async">
+      {% include "partials/seafood-table.html" with lazy=True alt="Копчёная скумбрия и ломтики солёной красной рыбы на деревянном столе" only %}
     </figure>
     <div class="company-story-copy">
       <h2 id="company-assortment-title">Наши стандарты качества</h2>

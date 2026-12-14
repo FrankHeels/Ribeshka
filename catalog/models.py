@@ -7,7 +7,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
-from .card_images import card_image_attributes, prepare_card_image
+from .card_images import card_image_attributes, gallery_image_attributes, prepare_card_image
 from .validators import validate_site_image
 
 
@@ -206,6 +206,10 @@ class ProductImage(models.Model):
     @property
     def card_image(self):
         return card_image_attributes(self.image)
+
+    @property
+    def gallery_image(self):
+        return gallery_image_attributes(self.image)
 
     def save(self, *args, **kwargs):
         self.full_clean()

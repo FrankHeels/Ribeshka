@@ -5,7 +5,7 @@ from catalog.models import ProductImage
 
 
 class Command(BaseCommand):
-    help = "Подготовить адаптивные WebP-копии фотографий карточек товаров."
+    help = "Подготовить адаптивные WebP-копии для списков и галерей товаров."
 
     def handle(self, *args, **options):
         ready = skipped = 0

@@ -1,0 +1,5 @@
+{% load static %}
+<img {% if hero %}class="hero-photo" {% endif %}src="{% static 'img/about/seafood-table.webp' %}"
+     srcset="{% static 'img/about/seafood-table-672.webp' %} 672w, {% static 'img/about/seafood-table-960.webp' %} 960w, {% static 'img/about/seafood-table.webp' %} 1536w"
+     sizes="{% if hero %}100vw{% else %}{% if lazy %}auto, {% endif %}(max-width: 767px) calc(100vw - 5rem), (min-width: 1285px) 540px, calc(46.7vw - 3rem){% endif %}"
+     width="1536" height="1024" alt="{{ alt }}" {% if lazy %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async">
