@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static l10n %}
 
 {% block body_class %}delivery-page photo-page{% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -25,37 +25,70 @@
     </div>
   </section>
   <section class="delivery-map-section cream-panel" aria-labelledby="delivery-map-title" data-delivery-map>
-    <div class="delivery-map-heading">
-      <div>
-        <h2 id="delivery-map-title">Зоны доставки</h2>
+    <h2 id="delivery-map-title">Зоны доставки</h2>
+    {% if yandex_maps_api_key %}
+      <form class="delivery-map-search" role="search" aria-label="Поиск адреса доставки" data-map-search hidden>
+        <div class="field">
+          <label for="delivery-map-address">Адрес доставки</label>
+          <div class="delivery-search-row">
+            <input id="delivery-map-address" type="search" maxlength="160" placeholder="Улица и дом или посёлок" aria-describedby="delivery-search-hint" autocomplete="off" enterkeyhint="search">
+            <button type="submit" class="button button-primary">Найти</button>
+          </div>
+        </div>
+        <p class="delivery-search-hint" id="delivery-search-hint">Или нажмите на нужное место на карте.</p>
+        <div class="delivery-map-answer" role="status" data-map-answer tabindex="-1"></div>
+        <ul class="delivery-search-results" data-map-results aria-label="Найденные адреса" hidden></ul>
+      </form>
+    {% endif %}
+    <div class="delivery-map-layout">
+      <div class="delivery-map-frame">
+        <div id="delivery-map" class="delivery-map-canvas" role="region" aria-label="Карта зон доставки по Калининграду, пригородам и области" aria-describedby="delivery-map-note" hidden></div>
+        <div class="delivery-map-fallback" data-map-fallback>
+          <p class="delivery-map-status" role="status" data-map-status>Интерактивная карта сейчас недоступна. Условия доставки можно уточнить при подтверждении заявки.</p>
+          <noscript><p>Для интерактивной карты включите JavaScript или воспользуйтесь ссылкой «Открыть в Картах».</p></noscript>
+        </div>
       </div>
-      <a class="button button-secondary" href="https://yandex.ru/maps/?ll=20.52955%2C54.72569&amp;z=11" target="_blank" rel="noopener noreferrer">Открыть в Картах <span aria-hidden="true">{% include "partials/arrow-icon.html" with direction="up-right" %}</span></a>
-    </div>
-    <p class="delivery-price-caption">Ориентировочная стоимость доставки</p>
-    <ul class="delivery-map-legend" aria-label="Обозначения зон доставки">
-      <li><span class="delivery-zone-swatch delivery-zone-kaliningrad" aria-hidden="true"></span><span>Калининград <strong class="delivery-zone-price">300 ₽</strong></span></li>
-      <li><span class="delivery-zone-swatch delivery-zone-outer" aria-hidden="true"></span><span>Внешняя зона <strong class="delivery-zone-price">500 ₽</strong></span></li>
-      <li><span class="delivery-zone-swatch delivery-zone-guryevsk" aria-hidden="true"></span><span>Гурьевск <strong class="delivery-zone-price">700 ₽</strong></span></li>
-    </ul>
-    <div class="delivery-map-frame">
-      <div id="delivery-map" class="delivery-map-canvas" role="region" aria-label="Карта зон доставки: Калининград, внешняя зона и Гурьевск" aria-describedby="delivery-map-note" hidden></div>
-      <div class="delivery-map-fallback" data-map-fallback>
-        <p class="delivery-map-status" role="status" data-map-status>Интерактивная карта сейчас недоступна. Условия доставки можно уточнить при подтверждении заявки.</p>
-        <noscript><p>Для интерактивной карты включите JavaScript или воспользуйтесь ссылкой «Открыть в Картах».</p></noscript>
+      <div class="delivery-map-toolbar">
+        <div class="delivery-map-controls" data-map-controls hidden role="group" aria-label="Управление картой">
+          <button type="button" class="button button-secondary" data-map-zoom="1" aria-label="Приблизить карту">+</button>
+          <button type="button" class="button button-secondary" data-map-zoom="-1" aria-label="Отдалить карту">−</button>
+          <button type="button" class="button button-secondary" data-map-reset aria-label="Показать все зоны доставки" title="Показать все зоны доставки">{% include "partials/ui-icon.html" with name="fit-map" %}</button>
+        </div>
+        <a class="delivery-map-link" href="https://yandex.ru/maps/?ll=20.50%2C54.76&amp;z=8" target="_blank" rel="noopener noreferrer">Открыть в Картах {% include "partials/arrow-icon.html" with direction="up-right" %}</a>
       </div>
+      <p class="delivery-map-credit">
+        <span>Адреса и границы зон <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© участники OpenStreetMap</a></span>
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>
+        <a data-directory href="{% static 'data/delivery-addresses.json.gzip' %}?v=2026-12-14-6" download="delivery-addresses.json.gz">Скачать справочник адресов и зон</a>
+      </p>
+      <aside class="delivery-prices" aria-labelledby="delivery-price-caption">
+        <h3 id="delivery-price-caption">Ориентировочная стоимость доставки</h3>
+        <ul class="delivery-map-legend" aria-label="Обозначения зон доставки">
+          {% for zone in delivery_legend %}
+            <li class="delivery-zone-{{ zone.id }}" data-zone="{{ zone.id }}">
+              <div class="delivery-zone-heading">
+                <span class="delivery-zone-swatch" aria-hidden="true"></span>
+                <strong data-zone-name>{{ zone.name }}</strong>
+                <strong class="delivery-zone-price">{{ zone.price }} ₽</strong>
+              </div>
+              <div class="delivery-landmarks">
+                {% for name, lon, lat in zone.landmarks %}
+                  <span><button type="button" data-landmark="{{ lon|unlocalize }},{{ lat|unlocalize }}" disabled>{{ name }}</button>{% if not forloop.last %},{% endif %}</span>
+                {% endfor %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </aside>
     </div>
-    <div class="delivery-map-controls" data-map-controls hidden role="group" aria-label="Управление картой">
-      <button type="button" class="button button-secondary" data-map-zoom="1" aria-label="Приблизить карту">+</button>
-      <button type="button" class="button button-secondary" data-map-zoom="-1" aria-label="Отдалить карту">−</button>
-      <button type="button" class="button button-secondary" data-map-reset aria-label="Показать все зоны доставки" title="Показать все зоны доставки">{% include "partials/ui-icon.html" with name="fit-map" %}</button>
-    </div>
-    <p id="delivery-map-note" class="delivery-map-note">Границы зон показаны ориентировочно. Стоимость и возможность доставки по вашему адресу подтвердим при согласовании заявки.</p>
+    <p class="delivery-map-note" id="delivery-map-note">Границы зон показаны ориентировочно. Цена зависит от точки на карте. Возможность и стоимость доставки подтвердит менеджер.</p>
   </section>
 {% endblock %}
 
 {% block scripts %}
   {% if yandex_maps_api_key %}
+    {{ delivery_legend|json_script:"delivery-zones" }}
     {{ yandex_maps_api_key|json_script:"yandex-maps-api-key" }}
-    <script type="module" src="{% static 'js/delivery-map.js' %}?v=2026-10-08-1"></script>
+    <script type="module" src="{% static 'js/delivery-map.js' %}?v=2026-12-14-6"></script>
   {% endif %}
 {% endblock %}
