@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from catalog.models import Category, Product, ProductImage
+from catalog.product_slugs import candidate_slug
 
 
 CATALOG = (
@@ -76,21 +77,17 @@ class Command(BaseCommand):
                 },
             )
             made_categories += created
-            for name, slug, short_description, description, price, image_name in category_data["products"]:
-                product, created = Product.objects.get_or_create(
-                    slug=slug,
-                    defaults={
-                        "name": name,
-                        "category": category,
-                        "short_description": short_description,
-                        "description": description,
-                        "price_per_kg": price,
-                        "minimum_weight": "0.100",
-                        "weight_step": "0.100",
-                        "is_published": True,
-                    },
-                )
-                made_products += created
+            for name, old_slug, short_description, description, price, image_name in category_data["products"]:
+                # Previous demo installations used English addresses.
+                product = Product.objects.filter(slug__in=(old_slug, candidate_slug(name))).order_by("pk").first()
+                if product is None:
+                    product = Product.objects.create(
+                        name=name, category=category, short_description=short_description,
+                        description=description, price_per_kg=price, is_published=True,
+                    )
+                    made_products += 1
+                elif product.name != name or product.category_id != category.pk:
+                    continue
                 if product.images.exists():
                     continue
 

@@ -99,6 +99,27 @@ bootstrap инфраструктуры. Перед ручными команда
 Стабильный том БД: `fishsite_postgres_data`; media находится вне релиза, static — в каталоге каждого SHA.
 Не выполняй `down -v`. Храни предыдущий образ и соответствующую статику для допустимого rollback.
 
+## Сжатие статики
+
+Nginx сжимает текстовые файлы от 512 байт в `/static/`, включая CSS, JavaScript
+и SVG. Это правило не действует для ответов Django, webhook, `/media/`,
+растровых изображений и шрифтов WOFF2.
+
+Выпуск приложения не обновляет `/opt/fishsite/shared/nginx.conf` автоматически.
+Перенеси настройки gzip из обоих блоков `location /static/` в действующий
+конфиг с сохранением доменов и ограничений доступа. Проверь его через
+`nginx -t` и пересоздай Nginx по процедуре выше.
+
+Проверь оба варианта ответа GET для таблицы стилей.
+
+```sh
+curl -fsS -D - -o /dev/null -H 'Accept-Encoding: gzip' https://ribeshka39.ru/static/css/site.css
+curl -fsS -D - -o /dev/null -H 'Accept-Encoding: identity' https://ribeshka39.ru/static/css/site.css
+```
+
+Оба ответа должны содержать `Vary: Accept-Encoding` и
+`X-Content-Type-Options: nosniff`. Только в первом ожидается `Content-Encoding: gzip`.
+
 ## Уменьшенные фотографии карточек товаров
 
 Для фотографий, загруженных до выпуска, запусти команду из каталога нового релиза

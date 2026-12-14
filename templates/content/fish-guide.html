@@ -28,7 +28,7 @@
       <div class="rich-copy">
         <p>{{ text }}</p>
         {% for product in examples %}
-          <div><a class="text-link" href="{% url 'catalog:product' product.slug %}">{{ product.name }} · {{ product.price_per_kg|floatformat:2 }} ₽/кг</a></div>
+          <div><a class="text-link" href="{{ product.get_absolute_url }}">{{ product.name }} · {{ product.price_per_kg|floatformat:2 }} ₽/кг</a></div>
         {% endfor %}
       </div>
     </section>

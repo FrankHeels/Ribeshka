@@ -286,7 +286,7 @@ def sitemap(request):
     )
     for product in Product.objects.published().only("slug").prefetch_related("images"):
         entries.append({
-            "url": absolute(reverse("catalog:product", args=(product.slug,))),
+            "url": absolute(product.get_absolute_url()),
             "images": [absolute(photo.url) for photo in product.photos if photo.url][:1000],
         })
     return render(

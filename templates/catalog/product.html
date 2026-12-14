@@ -2,11 +2,13 @@
 {% load static l10n fish_advice %}
 {% block body_class %}product-page{% endblock %}
 {% block content %}
-  {% include "partials/error-summary.html" %}
-  {% if cart_issues %}<div class="notice notice-error" role="alert"><h2>Проверьте состав корзины</h2><p>{{ cart_issues_message }}</p></div>{% endif %}
   {% if preview_mode %}<div class="backoffice-preview-banner" role="status">Предпросмотр скрытого товара. Эта страница видна только сотруднику сайта и не индексируется.</div>{% endif %}
   <article class="product-detail">
-    <header class="product-title"><h1>{{ product.name }}</h1></header>
+    <header class="product-title">
+      <h1>{{ product.name }}</h1>
+      {% include "partials/error-summary.html" %}
+      {% if cart_issues %}<div class="notice notice-error" role="alert"><h2>Проверьте состав корзины</h2><p>{{ cart_issues_message }}</p></div>{% endif %}
+    </header>
     <div class="product-gallery" aria-label="Фотографии товара">
       {% if product.photos %}
         {% for photo in product.photos %}
@@ -70,7 +72,7 @@
           <h3 id="related-products-title">Ещё в каталоге</h3>
           <ul class="category-list">
             {% for item in related_products %}
-              <li><a href="{% url 'catalog:product' item.slug %}">{{ item.name }}</a></li>
+              <li><a href="{{ item.get_absolute_url }}">{{ item.name }}</a></li>
             {% endfor %}
           </ul>
         </nav>

@@ -20,7 +20,7 @@
             <tbody>
               {% for item in cart_items %}
                 <tr data-cart-line="{{ item.key }}">
-                  <td data-label="Товар"><a class="cart-product-photo" aria-label="{{ item.product.name }}" href="{% url 'catalog:product' item.product.slug %}">{% if item.product.primary_photo %}<img src="{{ item.product.primary_photo.url }}" alt="" width="160" height="160" loading="lazy">{% else %}<span class="image-placeholder" aria-hidden="true">Нет фото</span>{% endif %}</a><a href="{% url 'catalog:product' item.product.slug %}">{{ item.product.name }}</a><span data-cart-price>{{ item.price_per_kg|floatformat:2 }} ₽ / кг</span></td>
+                  <td data-label="Товар"><a class="cart-product-photo" aria-label="{{ item.product.name }}" href="{{ item.product.get_absolute_url }}">{% if item.product.primary_photo %}<img src="{{ item.product.primary_photo.url }}" alt="" width="160" height="160" loading="lazy">{% else %}<span class="image-placeholder" aria-hidden="true">Нет фото</span>{% endif %}</a><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a><span data-cart-price>{{ item.price_per_kg|floatformat:2 }} ₽ / кг</span></td>
                   <td data-label="Вес, кг">
                     <form id="cart-item-{{ item.key }}" method="post" action="{% url 'orders:cart' %}">{% csrf_token %}<input type="hidden" name="cart_line_id" value="{{ item.key }}"><input type="hidden" name="preserve_confirmation" value="{% if price_changed %}1{% else %}0{% endif %}"></form>
                     <label class="cart-weight-label" for="weight-{{ item.key }}">Желаемый вес, кг<span class="visually-hidden">: {{ item.product.name }}</span></label>

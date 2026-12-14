@@ -1,10 +1,14 @@
 from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from integrations.moysklad.size_variants import consolidated_product_id
 from orders.cart import MIN_RETAIL_WEIGHT
 
 from .models import Product
+from .product_slugs import UUID_PATTERN, previous_url_hash
 from .public_categories import (
     SMOKED_CATEGORY_SLUG,
     SMOKED_CHILD_SLUGS,
@@ -17,18 +21,6 @@ from .related import related_products
 
 
 PRODUCTS_PER_PAGE = 12
-
-# Only the permanent size consolidations in docs/moysklad/MoySklad-catalog-review.md.
-# Never infer a replacement from similar names or redirect unrelated hidden records.
-CONSOLIDATED_SIZES = {
-    # Копчёный угорь
-    "08-c3727dd856b711f10a801948001e10bd": "1-db98e0de56b711f10a8004f5001cebf8",
-    "1-32e322b0a1f111f10a800cd10022173b": "1-db98e0de56b711f10a8004f5001cebf8",
-    "12-f35b460d56b711f10a8008cf001c7e38": "1-db98e0de56b711f10a8004f5001cebf8",
-    # Вяленая корюшка и морской окунь горячего копчения
-    "25-724eddc6966311f10a800cb0001e5570": "17-250755b5966511f10a800cb0001e92e0",
-    "product-0ffa90bab35411f10a801163001418e4": "product-72208bdbadf311f10a800d36001bb1a6",
-}
 
 
 def _published_products():
@@ -90,15 +82,31 @@ def category(request, slug):
     )
 
 
-def product(request, slug):
-    replacement = CONSOLIDATED_SIZES.get(slug)
-    if replacement and request.method in ("GET", "HEAD"):
-        published = Product.objects.published()
-        if not published.filter(slug=slug).exists():
-            get_object_or_404(published.only("slug"), slug=replacement)
-            return redirect("catalog:product", slug=replacement, permanent=True)
+def _previous_product(slug):
+    if not UUID_PATTERN.search(slug):
+        raise Http404
+    # Until the one-time transition runs, hidden sizes still have their original slug.
+    try:
+        original = Product.objects.only("slug", "is_published", "integration_block_reason").get(
+            Q(previous_url_hash=previous_url_hash(slug)) | Q(slug=slug)
+        )
+    except (Product.DoesNotExist, Product.MultipleObjectsReturned):
+        raise Http404 from None
+    if original.is_published and not original.integration_block_reason:
+        if original.slug == slug:
+            raise Http404
+        return original
+    return get_object_or_404(Product.objects.published().only("slug"), pk=consolidated_product_id(original.pk))
 
-    product_obj = get_object_or_404(_published_products(), slug=slug)
+
+def product(request, slug):
+    try:
+        product_obj = _published_products().get(slug=slug)
+    except Product.DoesNotExist:
+        if request.method not in ("GET", "HEAD"):
+            raise Http404 from None
+        return redirect(_previous_product(slug), permanent=True)
+
     meta_description = product_obj.seo_description
     if not meta_description:
         meta_description = (product_obj.short_description or product_obj.description or product_obj.name).strip()
@@ -113,6 +121,7 @@ def product(request, slug):
         "catalog/product.html",
         {
             "page_title": product_obj.name,
+            "canonical_url": request.build_absolute_uri(product_obj.get_absolute_url()),
             "seo_title": product_obj.seo_title or f"{product_obj.name} — Калининградская рыбёшка",
             "meta_description": meta_description[:320],
             "product": product_obj,
