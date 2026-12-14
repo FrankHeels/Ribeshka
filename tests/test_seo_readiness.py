@@ -380,7 +380,7 @@ class PublicSearchMetadataTests(TestCase):
         self.assertContains(response, "фото и цены за килограмм")
         self.assertNotContains(response, "свежемороженая рыба")
         description = self.graph(response)[1]["description"]
-        self.assertIn("Доставка по Калининграду и Гурьевску", description)
+        self.assertIn("Доставка по Калининграду и области", description)
         self.assertContains(response, f'<meta name="description" content="{description}">')
         self.assertContains(response, f'<meta property="og:description" content="{description}">')
         ContentPage.objects.filter(pk=page.pk).update(title="Своя витрина", seo_title="Наш магазин")

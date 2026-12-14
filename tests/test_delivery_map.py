@@ -4,9 +4,11 @@
 # Каждый метод наследует Django `TestCase`: запросы выполняются встроенным тестовым клиентом, а изменения БД откатываются.
 # Ключ карты задаётся локально через `override_settings`; ответы проверяются по HTML и assertions, без браузера и внешнего API.
 """Delivery map configuration and progressive-enhancement contract."""
+import gzip
 import json
 import re
 
+from django.contrib.staticfiles import finders
 from django.test import TestCase, override_settings
 
 from content.models import ContentPage
@@ -23,6 +25,65 @@ class DeliveryMapTests(TestCase):
         self.assertContains(response, "Для интерактивной карты включите JavaScript")
         self.assertNotContains(response, "js/delivery-map.js")
         self.assertNotContains(response, 'id="yandex-maps-api-key"')
+        self.assertNotContains(response, "data-map-search")
+
+    @override_settings(YANDEX_MAPS_API_KEY="")
+    def test_legend_names_prices_and_landmarks_survive_without_javascript(self):
+        response = self.client.get("/delivery/")
+        html = response.content.decode()
+        self.assertEqual(re.findall(r'data-zone="([^"]+)"', html), ["kaliningrad", "suburbs", "region"])
+        for key, name, price, count, examples in (
+            ("kaliningrad", "Калининград", "300 ₽", 5, ("Орловка", "Гурьевск", "Родники")),
+            ("suburbs", "Пригороды", "500 ₽", 9, ("Храброво", "Холмогоровка", "Шоссейное")),
+            ("region", "Область", "700 ₽", 10, ("Светлый", "Балтийск", "Зеленоградск", "Полесск", "Ладушкин")),
+        ):
+            with self.subTest(zone=name):
+                row = html.split(f'data-zone="{key}">', 1)[1].split("</li>", 1)[0]
+                self.assertIn(f">{name}</strong>", row)
+                self.assertIn(f">{price}</strong>", row)
+                self.assertEqual(row.count("data-landmark="), count)
+                for place in examples:
+                    self.assertIn(f"disabled>{place}</button>", row)
+        self.assertContains(response, "Границы зон показаны ориентировочно")
+
+    @override_settings(YANDEX_MAPS_API_KEY="")
+    def test_credit_license_and_download_are_available_without_map_or_scripts(self):
+        html = self.client.get("/delivery/").content.decode()
+        credit = html.split('class="delivery-map-credit">', 1)[1].split("</p>", 1)[0]
+        self.assertIn('href="https://www.openstreetmap.org/copyright"', credit)
+        self.assertIn("© участники OpenStreetMap", credit)
+        self.assertIn('href="https://opendatacommons.org/licenses/odbl/1-0/"', credit)
+        self.assertIn("ODbL 1.0", credit)
+        self.assertIn('download="delivery-addresses.json.gz"', credit)
+        self.assertIn("Скачать справочник адресов и зон", credit)
+        self.assertLess(html.index('id="delivery-map"'), html.index(credit))
+        self.assertLess(html.index(credit), html.index('class="delivery-prices"'))
+
+    @override_settings(YANDEX_MAPS_API_KEY="test-key")
+    def test_public_download_contains_all_geodata_used_by_the_map_without_prices(self):
+        html = self.client.get("/delivery/").content.decode()
+        filename = re.search(r'data-directory href="[^"]*/static/([^"?]+)', html).group(1)
+        with gzip.open(finders.find(filename), "rt", encoding="utf-8") as archive:
+            directory = json.load(archive)
+        self.assertEqual(directory["license"], "https://opendatacommons.org/licenses/odbl/1-0/")
+        self.assertIn("https://www.openstreetmap.org/copyright", directory["source"])
+        self.assertTrue(directory["streets"])
+        data = re.search(r'<script id="delivery-zones" type="application/json">(.*?)</script>', html).group(1)
+        zones = json.loads(data)
+        prices = {zone["name"]: zone.pop("price") for zone in zones}
+        self.assertEqual(prices, {"Калининград": 300, "Пригороды": 500, "Область": 700})
+        self.assertEqual(zones, directory["zones"])
+
+    @override_settings(YANDEX_MAPS_API_KEY="test-key")
+    def test_search_is_hidden_until_the_map_loads_and_does_not_submit_the_query(self):
+        html = self.client.get("/delivery/").content.decode()
+        self.assertRegex(html, r"<form [^>]*data-map-search[^>]*hidden")
+        self.assertIn('for="delivery-map-address"', html)
+        field = re.search(r'<input [^>]*id="delivery-map-address"[^>]*>', html).group()
+        self.assertNotIn("name=", field)
+        self.assertEqual(html.count("data-directory "), 1)
+        self.assertIn('role="status" data-map-answer', html)
+        self.assertEqual(len(re.findall(r'data-landmark="(?:19|20|21)\.\d+,54\.\d+"', html)), 24)
 
     # При заданном синтетическом ключе подключается JS карты, ключ безопасно сериализуется как JSON,
     # а его содержимое с закрывающим script-тегом и HTML не превращается в исполняемый script.

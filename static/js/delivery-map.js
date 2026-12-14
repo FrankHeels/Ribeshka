@@ -1,4 +1,5 @@
-import { DELIVERY_ZONES } from "./delivery-zones.js?v=2026-10-08-1";
+import { zoneBounds, zoneRings } from "./delivery-zones.js?v=2026-12-14-4";
+import { setupPicker } from "./delivery-picker.js?v=2026-12-14-4";
 
 const section = document.querySelector("[data-delivery-map]");
 const keyElement = document.getElementById("yandex-maps-api-key");
@@ -8,11 +9,8 @@ if (section && keyElement) {
   const fallback = section.querySelector("[data-map-fallback]");
   const status = section.querySelector("[data-map-status]");
   const controls = section.querySelector("[data-map-controls]");
-  const points = DELIVERY_ZONES.flatMap((zone) => zone.geometry.coordinates.flat());
-  const bounds = [
-    [Math.min(...points.map(([lng]) => lng)), Math.min(...points.map(([, lat]) => lat))],
-    [Math.max(...points.map(([lng]) => lng)), Math.max(...points.map(([, lat]) => lat))],
-  ];
+  const zones = JSON.parse(document.getElementById("delivery-zones").textContent);
+  const bounds = zoneBounds(zones);
   let map;
   let failed = false;
   let loaded = false;
@@ -56,20 +54,29 @@ if (section && keyElement) {
       canvas.hidden = false;
       map = new YMap(canvas, {
         location: { bounds },
-        margin: [32, 32, 48, 32],
+        // Keep the coastal labels below the map link and Балтийск clear of the left edge.
+        margin: [36, 14, 26, 30],
         mode: "raster",
+        zoomRounding: "smooth",
         behaviors: ["drag", "pinchZoom", "dblClick"],
-        zoomRange: { min: 8, max: 18 },
+        zoomRange: { min: 6, max: 18 },
         // Keep Yandex attribution and links visible, including on small screens.
         copyrights: true,
+        distributionPosition: "top left",
       });
       map.addChild(new YMapListener({
+        onUpdate: ({ location }) => {
+          canvas.toggleAttribute("data-hide-prices", location.zoom < 7.6);
+        },
         onStateChanged: (state) => {
           if (failed || loaded) return;
           const tiles = state.getLayerState(`${YMapDefaultSchemeLayer.defaultProps.source}:ground`, "tile");
           if (tiles?.tilesLoaded > 0) {
             loaded = true;
             clearTimeout(timer);
+            // Refit once the raster layer can apply fractional zoom, as on reset.
+            map.setLocation({ bounds });
+            setupPicker(section, map, bounds, zones);
             fallback.hidden = true;
             controls.hidden = false;
             section.setAttribute("aria-busy", "false");
@@ -79,22 +86,21 @@ if (section && keyElement) {
       }));
       map.addChild(new YMapDefaultSchemeLayer());
       map.addChild(new YMapDefaultFeaturesLayer());
-      for (const zone of DELIVERY_ZONES) {
+      for (const [index, zone] of zones.entries()) {
+        const row = section.querySelector(`[data-zone="${zone.id}"]`);
+        const color = getComputedStyle(row).getPropertyValue("--zone").trim();
         map.addChild(new YMapFeature({
           id: zone.id,
-          geometry: zone.geometry,
-          style: zone.style,
+          geometry: { type: "Polygon", coordinates: zoneRings(zones, index) },
+          style: { fill: `${color}2b`, stroke: [{ color, width: 1.75 }] },
           properties: { name: zone.name },
         }));
       }
       for (const button of controls.querySelectorAll("[data-map-zoom]")) {
         button.addEventListener("click", () => {
-          map?.setLocation({ zoom: Math.max(8, Math.min(18, map.zoom + Number(button.dataset.mapZoom))) });
+          map?.setLocation({ zoom: Math.max(6, Math.min(18, map.zoom + Number(button.dataset.mapZoom))) });
         });
       }
-      controls.querySelector("[data-map-reset]").addEventListener("click", () => {
-        map?.setLocation({ bounds });
-      });
     } catch {
       // Do not log the provider error: it may contain the API key/request URL.
       fail();

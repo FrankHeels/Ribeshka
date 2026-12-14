@@ -10,6 +10,7 @@ from catalog.public_categories import SMOKED_CATEGORY_SLUG, SMOKED_CHILD_SLUGS, 
 from .legal_documents import LEGAL_DOCUMENTS, render_legal_document
 from .contact_location import CONTACT_LOCATION
 from .fish_guide import guide_sections
+from .delivery import DELIVERY_LEGEND
 from .models import ConsentRevision, ContentPage
 
 
@@ -21,7 +22,7 @@ PAGE_DEFAULTS = {
     ),
     ContentPage.Key.DELIVERY: (
         "Доставка и самовывоз",
-        "Доставка рыбы по Калининграду и Гурьевску с понедельника по пятницу. Зоны, ориентировочная стоимость и условия самовывоза.",
+        "Доставка рыбы по Калининграду, в пригороды и по области. Проверьте стоимость по адресу на карте или выберите самовывоз.",
         "Доступны доставка и самовывоз. Стоимость и срок доставки продавец согласует после заявки. Подробные условия ещё не предоставлены заказчиком.",
     ),
     ContentPage.Key.CONTACTS: (
@@ -74,7 +75,7 @@ def home(request):
             ),
             "meta_description": (page.seo_description if page else "") or (
                 "Копчёный угорь, скумбрия горячего и холодного копчения, вяленая камбала и корюшка. "
-                "Доставка по Калининграду и Гурьевску, самовывоз по договорённости."
+                "Доставка по Калининграду и области, самовывоз по договорённости."
                 if catalog_ready else "Коптим и вялим рыбу в Калининграде. Готовим каталог к публикации."
             ),
             "home_title": page.title if page and page.title else "",
@@ -151,7 +152,7 @@ def delivery(request):
         description=description,
         notice=notice,
         template="content/delivery.html",
-        extra_context={"yandex_maps_api_key": settings.YANDEX_MAPS_API_KEY},
+        extra_context={"yandex_maps_api_key": settings.YANDEX_MAPS_API_KEY, "delivery_legend": DELIVERY_LEGEND},
     )
 
 

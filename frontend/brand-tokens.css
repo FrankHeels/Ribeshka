@@ -62,9 +62,9 @@
   --surface-legal-nav: rgb(24 17 13 / 72%);
   --tint-selected: rgb(215 183 123 / 10%);
   --line-map-swatch: rgb(255 255 255 / 40%);
-  --zone-kaliningrad: #1e98ff;
-  --zone-outer: #ed4543;
-  --zone-guryevsk: #1bad03;
+  --zone-kaliningrad: #cb382c;
+  --zone-suburbs: #244a9a;
+  --zone-region: #9c3dca;
   --ink-map: #21160f;
   --line-on-cream: rgb(120 82 31 / 24%);
   --surface-selection-on-cream: #e8dcc7;
