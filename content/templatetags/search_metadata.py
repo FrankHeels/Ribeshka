@@ -143,6 +143,10 @@ def search_metadata(context):
 
     request = context["request"]
     home = request.build_absolute_uri(reverse("home"))
+    if not robots and (
+        canonical == home or context.get("category") or context.get("product") or context.get("guide_sections")
+    ):
+        result["robots"] = "max-image-preview:large"
     image, alt = _preview_image(context)
     result.update(brand=BRAND, canonical=canonical, image=request.build_absolute_uri(image), image_alt=alt)
     entities = []

@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from django.contrib.staticfiles import finders
-from django.test import Client, TestCase
+from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 from PIL import Image
 
@@ -15,6 +15,7 @@ from catalog.models import Category, Product, ProductImage
 from catalog.related import related_products
 from content.fish_guide import SECTIONS
 from content.models import ContentPage, SiteSettings
+from content.templatetags.search_metadata import search_metadata
 from orders.cart import CART_SESSION_KEY
 
 
@@ -138,6 +139,29 @@ class PublicSearchMetadataTests(TestCase):
         self.assertEqual(response.content.count(b'<link rel="canonical"'), 1)
         self.assertNotContains(response, '<meta name="robots" content="noindex')
         self.assertNotIn("noindex", response.get("X-Robots-Tag", "").lower())
+
+    def test_large_previews_are_limited_to_public_catalog_and_buying_advice(self):
+        directive = '<meta name="robots" content="max-image-preview:large">'
+        category = reverse("catalog:category", args=(self.category.slug,))
+        product = reverse("catalog:product", args=(self.products[0].slug,))
+        for path in (reverse("home"), category, category + "?page=2", product, reverse("content:fish_guide")):
+            with self.subTest(path=path):
+                response = self.client.get(path, secure=True)
+                self.assertContains(response, directive, count=1)
+                self.assertContains(response, '<meta name="robots"', count=1)
+
+        for route in ("orders:cart", "inquiries:wholesale", "content:about", "content:contacts", "content:delivery"):
+            with self.subTest(route=route):
+                self.assertNotContains(self.client.get(reverse(route)), "max-image-preview")
+
+    def test_explicit_preview_limits_and_missing_canonical_take_priority(self):
+        request = RequestFactory().get("/")
+        context = {"request": request, "product": self.products[0]}
+        self.assertEqual(search_metadata(context)["robots"], "")
+        context["canonical_url"] = request.build_absolute_uri()
+        for rule in ("noindex, nofollow", "max-image-preview:none", "max-image-preview:standard"):
+            with self.subTest(rule=rule):
+                self.assertEqual(search_metadata({**context, "meta_robots": rule})["robots"], rule)
 
     def test_robots_advertises_absolute_sitemap_and_allows_get_and_head(self):
         response = self.client.get(reverse("robots"), secure=True)
@@ -315,13 +339,18 @@ class PublicSearchMetadataTests(TestCase):
         self.assertNotContains(self.client.get(path), f'href="{guide}#yukola"')
         self.assertNotContains(self.client.get(guide), f'href="{path}"')
 
-    def test_broth_and_trout_advice_links_back_to_available_examples_only(self):
+    def test_buyer_advice_links_back_to_available_examples_only(self):
         guide = reverse("content:fish_guide")
         examples = (
             ("bulyon", "Рыбные головы"),
             ("bulyon", "Рыбные хребты"),
             ("forel-bez-golovy", "Форель без головы"),
             ("forel-bez-golovy", "Речная форель холодного копчения"),
+            ("seld", "Сельдь горячего копчения"),
+            ("seld", "Сельдь холодного копчения"),
+            ("seld", "Филе сельди по-датски"),
+            ("maslyanaya-ryba", "Филе масляной рыбы"),
+            ("maslyanaya-ryba", "Хвосты масляной рыбы"),
         )
         for product, (_, name) in zip(self.products, examples):
             Product.objects.filter(pk=product.pk).update(name=name)
@@ -333,10 +362,10 @@ class PublicSearchMetadataTests(TestCase):
                 self.assertContains(response, f'href="{path}">{name} ·', count=1)
                 self.assertContains(self.client.get(path), f'href="{guide}#{anchor}"')
 
-        Product.objects.filter(pk=self.products[0].pk).update(is_published=False)
-        Product.objects.filter(pk=self.products[2].pk).update(integration_block_reason="archived")
+        Product.objects.filter(pk__in=[self.products[i].pk for i in (0, 4)]).update(is_published=False)
+        Product.objects.filter(pk__in=[self.products[i].pk for i in (2, 7)]).update(integration_block_reason="archived")
         response = self.client.get(guide)
-        for index in (0, 2):
+        for index in (0, 2, 4, 7):
             self.assertContains(response, f'id="{examples[index][0]}"', count=1)
             self.assertNotContains(response, self.products[index].slug)
             self.assertContains(response, self.products[index + 1].slug)
