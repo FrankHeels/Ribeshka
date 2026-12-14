@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% load static %}
 {% block content %}
   <header class="page-heading">
     <h1>{{ page_title }}</h1>
   </header>
   <div class="company-story cream-panel">
     <figure class="company-story-image">
-      <img src="{% static 'img/about/seafood-table.webp' %}" width="1536" height="1024" alt="Рыбная тарелка с копчёной скумбрией и ломтиками красной рыбы" fetchpriority="high">
+      {% include "partials/seafood-table.html" with alt="Рыбная тарелка с копчёной скумбрией и ломтиками красной рыбы" only %}
     </figure>
     <div class="rich-copy">
       <p>Для тонкой нарезки нужна плотная мякоть, для салата удобнее рыба, которую можно разобрать на крупные кусочки. Сравните способы приготовления и разделки, прежде чем выбрать вес.</p>

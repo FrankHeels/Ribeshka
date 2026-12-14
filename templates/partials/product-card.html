@@ -3,7 +3,7 @@
     {% with photo=product.primary_photo %}
       {% if photo %}
         {% with preview=photo.card_image %}
-          <img src="{{ preview.src|default:photo.url }}"{% if preview.srcset %} srcset="{{ preview.srcset }}" sizes="auto, {% if compact %}(max-width: 767px) calc(85vw - 1.7rem), (min-width: 1097px) 500px, calc((93.4vw - 1.5rem) / 2){% else %}(max-width: 767px) calc(100vw - 2rem), (min-width: 1285px) 384px, calc((93.4vw - 3rem) / 3){% endif %}"{% endif %} alt="{{ photo.alt_text|default:product.name }}" loading="lazy" decoding="async" width="640" height="{% if preview.srcset %}480{% else %}800{% endif %}">
+          <img src="{{ preview.src|default:photo.url }}"{% if preview.srcset %} srcset="{{ preview.srcset }}" sizes="{% if not priority %}auto, {% endif %}{% if compact %}(max-width: 767px) calc(85vw - 1.7rem), (min-width: 1097px) 500px, calc((93.4vw - 1.5rem) / 2){% else %}(max-width: 767px) calc(100vw - 2rem), (min-width: 1285px) 384px, calc((93.4vw - 3rem) / 3){% endif %}"{% endif %} alt="{{ photo.alt_text|default:product.name }}" {% if priority %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async" width="640" height="{% if preview.srcset %}480{% else %}800{% endif %}">
         {% endwith %}
       {% else %}
         <span class="image-placeholder" role="img" aria-label="Фотография товара не добавлена"><span>Фотография не добавлена</span></span>

@@ -8,6 +8,10 @@
 - Публичный ассет: `static/img/about/seafood-table.webp` (1536 × 1024).
 - PNG-оригинал сессии генерации: `/Users/frankheels/.codex/generated_images/01a17553-f140-7530-be36-15bdb6f5d357/exec-12f6c615-b634-4229-ac55-751be4e9c4db.png`; вне репозитория, доступность зависит от окружения.
 - Экспорт: Pillow, WebP quality=86, method=6; размер 354 094 байта.
+- Варианты для узких блоков `seafood-table-672.webp` (672 × 448) и
+  `seafood-table-960.webp` (960 × 640) собраны из того же PNG без кадрирования.
+  Команда сборки для каждого значения `WIDTH` —
+  `cwebp -m 6 -q 80 -metadata icc -resize "$WIDTH" 0 "$PNG" -o "static/img/about/seafood-table-$WIDTH.webp"`.
 
 ## Полный промпт
 

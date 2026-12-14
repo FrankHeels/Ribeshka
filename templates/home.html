@@ -41,7 +41,10 @@
                   {% if category.image %}
                     <img src="{{ category.image.url }}" alt="" width="640" height="800" loading="lazy" decoding="async">
                   {% elif sample_product.primary_photo %}
-                    <img src="{{ sample_product.primary_photo.url }}" alt="" width="640" height="800" loading="lazy" decoding="async">
+                    {% with photo=sample_product.primary_photo preview=sample_product.primary_photo.gallery_image %}
+                      <img src="{{ photo.url }}"{% if preview.srcset %} srcset="{{ preview.srcset }}" sizes="auto, (max-width: 767px) 104px, (max-width: 1100px) 31vw, 400px"{% endif %}
+                           alt="" width="{{ preview.width|default:640 }}" height="{{ preview.height|default:800 }}" loading="lazy" decoding="async">
+                    {% endwith %}
                   {% endif %}
                 {% endwith %}
               </div>

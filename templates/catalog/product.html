@@ -9,7 +9,22 @@
     <header class="product-title"><h1>{{ product.name }}</h1></header>
     <div class="product-gallery" aria-label="Фотографии товара">
       {% if product.photos %}
-        {% for photo in product.photos %}<figure>{% if photo.url %}<a href="{{ photo.url }}" target="_blank" rel="noopener noreferrer" aria-label="Открыть фотографию: {{ photo.alt_text|default:product.name }} (новая вкладка)"><img src="{{ photo.url }}" alt="{{ photo.alt_text|default:product.name }}" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async" width="960" height="1200"></a>{% else %}<span class="image-placeholder" role="img" aria-label="Фотография товара не добавлена"><span>Фотография не добавлена</span></span>{% endif %}</figure>{% endfor %}
+        {% for photo in product.photos %}
+          <figure>
+            {% if photo.url %}
+              {% with preview=photo.gallery_image label=photo.alt_text|default:product.name %}
+                <a href="{{ photo.url }}" target="_blank" rel="noopener noreferrer" aria-label="Открыть фотографию: {{ label }} (новая вкладка)">
+                  <img src="{{ photo.url }}" alt="{{ label }}"
+                       {% if preview.srcset %}srcset="{{ preview.srcset }}" sizes="{% if forloop.first %}(max-width: 767px) calc(100vw - 2rem), (min-width: 1285px) 604px, calc(49vw - 1.5rem){% else %}auto, (max-width: 767px) 32vw, 194px{% endif %}"{% endif %}
+                       {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async"
+                       width="{{ preview.width|default:960 }}" height="{{ preview.height|default:1200 }}">
+                </a>
+              {% endwith %}
+            {% else %}
+              <span class="image-placeholder" role="img" aria-label="Фотография товара не добавлена"><span>Фотография не добавлена</span></span>
+            {% endif %}
+          </figure>
+        {% endfor %}
       {% else %}<div class="image-placeholder product-placeholder" role="img" aria-label="Фотография товара не добавлена"><span>Фотография не добавлена</span></div>{% endif %}
     </div>
     <div class="product-detail-copy">
