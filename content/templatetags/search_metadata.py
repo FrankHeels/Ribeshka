@@ -91,7 +91,7 @@ def _product_page(context, canonical):
         entity["image"] = absolute(photo.url)
     if context.get("related_products"):
         entity["relatedLink"] = [
-            absolute(reverse("catalog:product", args=(item.slug,)))
+            absolute(item.get_absolute_url())
             for item in context["related_products"]
         ]
     return entity
@@ -104,7 +104,7 @@ def _category_page(context, canonical):
             "@type": "ListItem",
             "position": position,
             "name": product.name,
-            "url": absolute(reverse("catalog:product", args=(product.slug,))),
+            "url": absolute(product.get_absolute_url()),
         }
         for position, product in enumerate(context["products"], start=context["page_obj"].start_index())
     ]

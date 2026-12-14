@@ -1,3 +1,9 @@
+{% load static %}
 <div class="hero-media" aria-hidden="true">
-  {% include "partials/seafood-table.html" with hero=True alt="" only %}
+  <picture>
+    <source media="(max-width: 480px)" sizes="100vw"
+            srcset="{% static 'img/about/seafood-table-672.webp' %} 672w,
+                    {% static 'img/about/seafood-table-828.webp' %} 828w">
+    {% include "partials/seafood-table.html" with hero=True alt="" only %}
+  </picture>
 </div>

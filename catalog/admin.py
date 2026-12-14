@@ -74,7 +74,7 @@ class ProductAdminForm(forms.ModelForm):
     class Meta:
         model = Product
         fields = (
-            "name", "slug", "category", "short_description", "description", "price_per_kg",
+            "name", "category", "short_description", "description", "price_per_kg",
             "display_order", "is_published", "seo_title", "seo_description", "price_baseline",
         )
 
@@ -184,6 +184,7 @@ class CategoryAdmin(ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(ModelAdmin):
+    view_on_site = False
     form = ProductAdminForm
     list_display = ("thumbnail", "name", "category", "price_per_kg", "price_source_display", "is_published", "display_order", "site_link")
     list_filter = ("is_published", "category", ProductHasPhotosFilter, ProductMoySkladFilter)
@@ -200,7 +201,7 @@ class ProductAdmin(ModelAdmin):
         ("Поисковая оптимизация", {"fields": ("seo_title", "seo_description"), "classes": ("tab",)}),
         ("Интеграция", {"fields": ("moysklad_status",), "classes": ("tab",)}),
     )
-    readonly_fields = ("price_changed_at", "price_source", "moysklad_status")
+    readonly_fields = ("slug", "price_changed_at", "price_source", "moysklad_status")
 
     @admin.display(description="МойСклад")
     def moysklad_status(self, obj):
@@ -232,7 +233,7 @@ class ProductAdmin(ModelAdmin):
     @admin.display(description="Ссылка на сайт")
     def site_link(self, obj):
         if obj.is_published and not obj.integration_block_reason:
-            url, label = reverse("catalog:product", args=(obj.slug,)), "Открыть"
+            url, label = obj.get_absolute_url(), "Открыть"
         else:
             url, label = reverse("admin:product_preview", args=(obj.pk,)), "Предпросмотр"
         return format_html('<a href="{}">{}</a>', url, label)

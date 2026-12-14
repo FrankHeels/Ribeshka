@@ -36,7 +36,7 @@ class CatalogRecommendationTests(TestCase):
     def test_legacy_popular_parameter_keeps_all_products_and_pagination(self):
         for index in range(11):
             Product.objects.create(
-                name=f"Рыба {index:02d}", slug=f"pagination-fish-{index}", category=self.category,
+                name=f"Рыба {index:02d}", category=self.category,
                 price_per_kg=Decimal("100.00"), is_published=True, display_order=10 + index,
             )
         url = reverse("catalog:category", args=(self.category.slug,))
@@ -53,7 +53,7 @@ class CatalogRecommendationTests(TestCase):
                 response = self.client.get(url, {**query, "page": "2"})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.context["page_obj"].number, 2)
-                self.assertEqual([p.slug for p in response.context["products"]], ["pagination-fish-10"])
+                self.assertEqual([p.slug for p in response.context["products"]], ["ryba-10"])
 
     def test_home_recommendations_follow_explicit_slots_and_ignore_legacy_flag(self):
         response = self.client.get(reverse("home"))

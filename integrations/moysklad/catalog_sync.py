@@ -5,7 +5,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
-from django.utils.text import slugify
 
 from catalog.models import Category, Product
 from integrations.models import MoySkladProduct, MoySkladSyncRun, MoySkladSyncState, MoySkladTask
@@ -222,15 +221,8 @@ def create_product_from_candidate(*, external_product_id, category_id, actor):
     if source.product_id:
         raise ValidationError("Карточка для товара уже создана.")
     category = Category.objects.get(pk=category_id)
-    # UUID suffix also avoids concurrent creation races between equal names.
-    base = slugify(source.name)[:150] or "product"
-    slug = f"{base}-{source.external_id.hex}"
-    suffix = 1
-    while Product.objects.filter(slug=slug).exists():
-        slug = f"{base}-{source.external_id.hex}-{suffix}"
-        suffix += 1
     product = Product.objects.create(
-        name=source.name[:180], slug=slug, category=category,
+        name=source.name[:180], category=category,
         price_per_kg=source.last_checked_price, price_source=Product.PriceSource.MOYSKLAD,
         mapping_revision=1, is_published=False,
     )

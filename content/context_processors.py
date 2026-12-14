@@ -1,8 +1,12 @@
+from urllib.parse import urlsplit
+
 from django.urls import reverse
+from django.utils.functional import SimpleLazyObject
 
 from .models import SiteLink, SiteSettings
 
 
+PLACEHOLDER_DOMAINS = ("example.com", "example.org", "example.net")
 CANONICAL_ROUTES = frozenset({
     "home",
     "inquiries:wholesale",
@@ -11,7 +15,6 @@ CANONICAL_ROUTES = frozenset({
     "content:delivery",
     "content:contacts",
     "catalog:category",
-    "catalog:product",
 })
 
 
@@ -23,8 +26,20 @@ def seo_context(request):
     return {"canonical_url": request.build_absolute_uri(path)}
 
 
+def _public_site_links():
+    links = []
+    for link in SiteLink.objects.filter(settings_id=1).exclude(url=""):
+        try:
+            host = (urlsplit(link.url).hostname or "").rstrip(".")
+        except ValueError:
+            continue
+        if host and not any(host == domain or host.endswith("." + domain) for domain in PLACEHOLDER_DOMAINS):
+            links.append(link)
+    return links
+
+
 def site_settings_context(request):
     return {
         "site_settings": SiteSettings.objects.filter(pk=1).first(),
-        "site_links": SiteLink.objects.filter(settings_id=1).exclude(url=""),
+        "site_links": SimpleLazyObject(_public_site_links),
     }

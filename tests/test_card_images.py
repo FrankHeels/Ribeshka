@@ -26,17 +26,26 @@ class CardImageParser(HTMLParser):
         self.in_card = False
         self.images = []
         self.all_images = []
+        self.picture_sources = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "article":
             self.in_card = "product-card" in attrs.get("class", "").split()
+        if tag == "picture":
+            self.picture_sources = []
+        if tag == "source" and self.picture_sources is not None:
+            self.picture_sources.append(attrs)
         if tag == "img":
+            if self.picture_sources is not None:
+                attrs["picture_sources"] = self.picture_sources
             self.all_images.append(attrs)
             if self.in_card:
                 self.images.append(attrs)
 
     def handle_endtag(self, tag):
+        if tag == "picture":
+            self.picture_sources = None
         if tag == "article":
             self.in_card = False
 
@@ -319,11 +328,24 @@ class CardImageTests(TestCase):
                 self.assertEqual(len(photos), count)
                 self.assertEqual(photos[0].get("fetchpriority"), "high")
                 self.assertNotEqual(photos[0].get("loading"), "lazy")
-                for img in photos:
+                for position, img in enumerate(photos):
                     self.assertTrue(img["sizes"])
-                    self.assertEqual(len(img["srcset"].split(",")), 3)
-                    for entry in img["srcset"].split(","):
-                        url, descriptor = entry.split()
+                    candidates = [entry.split() for entry in img["srcset"].split(",")]
+                    self.assertEqual(
+                        [descriptor for _, descriptor in candidates],
+                        ["672w", "828w", "960w", "1200w", "1320w", "1536w"],
+                    )
+                    if position == 0 and name != "content:fish_guide":
+                        source, = img["picture_sources"]
+                        self.assertEqual(source["media"], "(max-width: 480px)")
+                        self.assertEqual(source["sizes"], "100vw")
+                        self.assertEqual(
+                            [entry.split() for entry in source["srcset"].split(",")],
+                            candidates[:2],
+                        )
+                    else:
+                        self.assertNotIn("picture_sources", img)
+                    for url, descriptor in candidates:
                         path = Path(__file__).resolve().parents[1] / url.lstrip("/")
                         with Image.open(path) as variant:
                             self.assertEqual(variant.width, int(descriptor[:-1]))

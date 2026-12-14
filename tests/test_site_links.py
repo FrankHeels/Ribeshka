@@ -33,6 +33,49 @@ class SiteLinksTests(TestCase):
     def setUpTestData(cls):
         cls.settings = SiteSettings.objects.get(pk=1)
 
+    def test_placeholder_links_stay_editable_and_leave_no_empty_navigation(self):
+        SiteSettings.objects.filter(pk=self.settings.pk).update(
+            phone_primary="", email="", address="", opening_hours="",
+        )
+        placeholders = {
+            "WhatsApp": "https://example.com",
+            "Telegram": "https://Chat.WWW.Example.ORG:8443/contact?x=1",
+            "Max": "http://example.net./#chat",
+        }
+        for name, url in placeholders.items():
+            SiteLink.objects.create(settings=self.settings, name=name, url=url)
+
+        for path in ("/", "/contacts/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertNotContains(response, 'class="site-social-links"')
+                if path == "/contacts/":
+                    self.assertContains(response, "Контактные данные пока не опубликованы.")
+        self.assertEqual(dict(self.settings.links.values_list("name", "url")), placeholders)
+
+        link = self.settings.links.get(name="Telegram")
+        link.url = "https://chat.example.test/shop"
+        link.save()
+        for path in ("/", "/contacts/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, f'href="{link.url}"', count=1)
+                self.assertNotContains(response, 'class="contacts-empty"')
+                for url in placeholders.values():
+                    self.assertNotContains(response, url)
+
+    def test_only_the_target_host_identifies_a_placeholder(self):
+        urls = (
+            "https://notexample.com/",
+            "https://example.org.shop.test/",
+            "https://shop.test/example.com?ref=example.net",
+        )
+        for url in urls:
+            SiteLink.objects.create(settings=self.settings, name="Магазин", url=url)
+        response = self.client.get("/contacts/")
+        for url in urls:
+            self.assertContains(response, f'href="{url}"')
+
     # A blank URL stays hidden; a named URL has text; an uploaded image replaces
     # that visible text while keeping its accessible name and the original target.
     def test_link_display_modes_and_no_contacts_in_footer(self):

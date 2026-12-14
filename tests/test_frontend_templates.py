@@ -161,6 +161,26 @@ class FrontendTemplateTests(TestCase):
         self.assertNotIn('name="need"', wholesale)
         self.assertNotIn("Опишите потребность", wholesale)
 
+    def test_product_errors_follow_product_heading_before_gallery(self):
+        html = self.render(
+            "catalog/product.html",
+            {
+                "product": self.product,
+                "initial_weight": "0",
+                "forms_enabled": True,
+                "field_errors": {"weight": ["Проверьте вес."]},
+                "field_ids": {"weight": "product-weight"},
+                "cart_issues": True,
+                "cart_issues_message": "Некоторые позиции недоступны.",
+            },
+        )
+        before_gallery = html.split('class="product-gallery"', 1)[0]
+        self.assertEqual(re.findall(r"<h([1-6])\b", before_gallery), ["1", "2", "2"])
+        self.assertIn('<h2 id="form-error-title">Проверьте данные</h2>', before_gallery)
+        self.assertIn("<h2>Проверьте состав корзины</h2>", before_gallery)
+        self.assertIn('<a href="#product-weight">Проверьте вес.</a>', before_gallery)
+        self.assertIn('aria-invalid="true" aria-describedby="product-weight-error"', html)
+
     def test_product_description_follows_purchase_without_recommendations(self):
         product = {**self.product, "description": "Уникальное описание продукта."}
         html = self.render("catalog/product.html", {"product": product, "initial_weight": "1", "forms_enabled": True})

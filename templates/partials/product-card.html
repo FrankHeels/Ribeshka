@@ -1,5 +1,5 @@
 <article class="product-card">
-  <a class="product-card-image" href="{% url 'catalog:product' product.slug %}">
+  <a class="product-card-image" href="{{ product.get_absolute_url }}">
     {% with photo=product.primary_photo %}
       {% if photo %}
         {% with preview=photo.card_image %}
@@ -11,7 +11,7 @@
     {% endwith %}
   </a>
   <div class="product-card-copy">
-    <h3><a href="{% url 'catalog:product' product.slug %}">{{ product.name }}</a></h3>
+    <h3><a href="{{ product.get_absolute_url }}">{{ product.name }}</a></h3>
     {% if product.short_description and not compact %}<p>{{ product.short_description }}</p>{% endif %}
     {% if product.price_per_kg %}<p class="product-card-price">{{ product.price_per_kg|floatformat:2 }} ₽ <span>за кг</span></p>{% endif %}
   </div>

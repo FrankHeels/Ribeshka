@@ -3,11 +3,13 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from .card_images import card_image_attributes, gallery_image_attributes, prepare_card_image
+from .product_slugs import candidate_slug
 from .validators import validate_site_image
 
 
@@ -53,6 +55,9 @@ class Product(models.Model):
 
     name = models.CharField("Название", max_length=180)
     slug = models.SlugField("Адрес", max_length=200, unique=True)
+    previous_url_hash = models.CharField(
+        "Хеш прежнего адреса", max_length=64, null=True, blank=True, editable=False, db_index=True,
+    )
     category = models.ForeignKey(
         Category,
         verbose_name="Категория",
@@ -135,40 +140,80 @@ class Product(models.Model):
         photos = self.photos
         return next((photo for photo in photos if photo.is_primary), photos[0] if photos else None)
 
+    def get_absolute_url(self):
+        return reverse("catalog:product", args=(self.slug,))
+
+    def suggest_slug(self, taken):
+        base = candidate_slug(self.name)
+        slug = base
+        number = 2
+        while slug in taken:
+            slug = f"{base}-{number}"
+            number += 1
+        return slug
+
+    def clean(self):
+        super().clean()
+        if self.name:
+            # ModelForm excludes the read-only slug. Report unusable names before saving.
+            candidate_slug(self.name)
+
+    def _create_with_slug(self, db, *args, **kwargs):
+        products = type(self).objects.using(db)
+        base = candidate_slug(self.name)
+        taken = set(products.filter(slug__startswith=base).values_list("slug", flat=True))
+        while True:
+            self.slug = self.suggest_slug(taken)
+            try:
+                # A concurrent insert can win either before validation or before INSERT.
+                with transaction.atomic(using=db):
+                    self.full_clean()
+                    return super().save(*args, **kwargs)
+            except (ValidationError, IntegrityError):
+                if not products.filter(slug=self.slug).exists():
+                    raise
+                taken.add(self.slug)
+
     def save(self, *args, **kwargs):
         using = kwargs.get("using") or self._state.db or "default"
         if self._state.adding:
+            self.previous_url_hash = None
             self.price_revision = 1
             self.price_changed_at = timezone.now()
-        update_fields = kwargs.get("update_fields")
+            return self._create_with_slug(using, *args, **kwargs)
+
         protected_price_fields = {
             "price_per_kg", "price_revision", "price_changed_at", "price_changed_by", "price_source",
         }
-        if self.pk and not self._state.adding:
-            stored = type(self).objects.using(using).filter(pk=self.pk).values(
-                *protected_price_fields
-            ).first()
-            if stored:
-                if update_fields is not None and (protected_price_fields | {"price_changed_by_id"}).intersection(update_fields):
-                    raise ValidationError("Изменяйте цену через сервис catalog.pricing.change_product_price().")
-                if update_fields is None and self.price_per_kg != stored["price_per_kg"]:
-                    raise ValidationError("Изменяйте цену через сервис catalog.pricing.change_product_price().")
-                self.price_per_kg = stored["price_per_kg"]
-                self.price_revision = stored["price_revision"]
-                self.price_changed_at = stored["price_changed_at"]
-                self.price_changed_by_id = stored["price_changed_by"]
-                self.price_source = stored["price_source"]
-                if update_fields is None:
-                    # Prices and homepage selection each have a dedicated writer.
-                    kwargs["update_fields"] = tuple(
-                        field.name
-                        for field in self._meta.concrete_fields
-                        if field.name not in protected_price_fields
-                        and field.name != "homepage_bestseller"
-                        and not field.primary_key
-                        and not field.generated
-                    )
-        self.full_clean()
+        url_fields = {"slug", "previous_url_hash"}
+        stored = type(self).objects.using(using).values(*protected_price_fields, *url_fields).get(pk=self.pk)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None:
+            if self.price_per_kg != stored["price_per_kg"]:
+                raise ValidationError("Изменяйте цену через сервис catalog.pricing.change_product_price().")
+            # Prices, homepage selection and existing URLs each have a dedicated writer.
+            kwargs["update_fields"] = tuple(
+                field.name
+                for field in self._meta.concrete_fields
+                if field.name not in protected_price_fields
+                and field.name not in url_fields
+                and field.name != "homepage_bestseller"
+                and not field.primary_key
+                and not field.generated
+            )
+        else:
+            update_fields = set(update_fields) - url_fields
+            if (protected_price_fields | {"price_changed_by_id"}).intersection(update_fields):
+                raise ValidationError("Изменяйте цену через сервис catalog.pricing.change_product_price().")
+            kwargs["update_fields"] = update_fields
+        self.slug = stored["slug"]
+        self.previous_url_hash = stored["previous_url_hash"]
+        self.price_per_kg = stored["price_per_kg"]
+        self.price_revision = stored["price_revision"]
+        self.price_changed_at = stored["price_changed_at"]
+        self.price_changed_by_id = stored["price_changed_by"]
+        self.price_source = stored["price_source"]
+        self.full_clean(exclude={"slug"})
         return super().save(*args, **kwargs)
 
 

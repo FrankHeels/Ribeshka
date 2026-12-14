@@ -16,7 +16,10 @@ from catalog.related import related_products
 from content.fish_guide import SECTIONS
 from content.models import ContentPage, SiteSettings
 from content.templatetags.search_metadata import search_metadata
+from integrations.models import MoySkladProduct
+from integrations.moysklad.size_variants import CONSOLIDATED_SIZES
 from orders.cart import CART_SESSION_KEY
+from tests.moysklad_helpers import ACCOUNT_ID
 
 
 class CartIndexingTests(TestCase):
@@ -235,7 +238,7 @@ class PublicSearchMetadataTests(TestCase):
     def test_category_advice_numbered_navigation_and_schema_follow_actual_page(self):
         Category.objects.filter(pk=self.category.pk).update(description="Совет <покупателю>")
         for n in range(13, 49):
-            Product.objects.create(name=f"Public SEO fish {n}", category=self.category, slug=f"new-{n}",
+            Product.objects.create(name=f"Public SEO fish {n}", category=self.category,
                                    is_published=True, price_per_kg=10)
         path = reverse("catalog:category", args=(self.category.slug,))
         first = self.client.get(path)
@@ -249,7 +252,7 @@ class PublicSearchMetadataTests(TestCase):
         self.assertEqual(collection["url"], "https://testserver" + path + "?page=5")
         items = collection["mainEntity"]["itemListElement"]
         self.assertEqual(len(items), 1)
-        self.assertEqual(items[0]["url"], "https://testserver/catalog/products/new-48/")
+        self.assertEqual(items[0]["url"], "https://testserver/catalog/products/public-seo-fish-48/")
         self.assertEqual(items[0]["position"], 49)
 
     def test_contacts_show_verified_map_coordinates_only_for_matching_public_address(self):
@@ -385,8 +388,10 @@ class PublicSearchMetadataTests(TestCase):
                 self.assertIn("A", logo.getbands())
 
     def test_consolidated_size_urls_redirect_only_to_public_equivalents(self):
-        old = "08-c3727dd856b711f10a801948001e10bd"
-        new = "1-db98e0de56b711f10a8004f5001cebf8"
+        source_id, target_id = next(iter(CONSOLIDATED_SIZES.items()))
+        old, new = f"08-{source_id.hex}", f"1-{target_id.hex}"
+        MoySkladProduct.objects.create(account_id=ACCOUNT_ID, external_id=source_id, product=self.unavailable_products[0])
+        MoySkladProduct.objects.create(account_id=ACCOUNT_ID, external_id=target_id, product=self.products[0])
         old_path = reverse("catalog:product", args=(old,))
         new_path = reverse("catalog:product", args=(new,))
         Product.objects.filter(pk=self.unavailable_products[0].pk).update(slug=old)
