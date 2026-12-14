@@ -92,7 +92,7 @@ def home(request):
 
 
 SEARCH_TITLES = {
-    ContentPage.Key.ABOUT: "Производство копчёной и вяленой рыбы — Калининградская рыбёшка",
+    ContentPage.Key.ABOUT: "Калининградская рыбёшка — копчение и вяление рыбы",
     ContentPage.Key.DELIVERY: "Доставка рыбы в Калининграде — стоимость и самовывоз",
     ContentPage.Key.CONTACTS: "Калининградская рыбёшка — адрес в Гурьевске и телефон",
 }

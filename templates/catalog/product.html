@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static l10n %}
+{% load static l10n fish_advice %}
 {% block body_class %}product-page{% endblock %}
 {% block content %}
   {% include "partials/error-summary.html" %}
@@ -46,6 +46,10 @@
     <h2 id="product-description-title">О продукте</h2>
     <div class="rich-copy">
       {% if product.description %}{{ product.description|linebreaks }}{% elif product.short_description %}<p>{{ product.short_description }}</p>{% else %}<p>Подробности о продукте уточняйте у менеджера при подтверждении заявки.</p>{% endif %}
+      {% if not preview_mode %}
+        {% fish_advice product.name as advice %}
+        {% if advice %}<a class="text-link" href="{% url 'content:fish_guide' %}#{{ advice.anchor }}">{{ advice.question }}</a>{% endif %}
+      {% endif %}
       {% if related_products %}
         <nav aria-labelledby="related-products-title">
           <h3 id="related-products-title">Ещё в каталоге</h3>

@@ -50,23 +50,35 @@ def category(request, slug):
     queryset = _published_products().filter(category__slug__in=category_slugs)
     queryset = queryset.order_by("display_order", "name", "pk")
     page_obj, products = _page_products(request, queryset)
-    description = category_obj.description or f"«{category_obj.name}» в Калининграде."
-    if len(description) < 80:
+    title = category_obj.seo_title or f"{category_obj.name} — Калининградская рыбёшка"
+    description = category_obj.seo_description or category_obj.description or f"«{category_obj.name}» в Калининграде."
+    canonical_path = reverse("catalog:category", args=(category_obj.slug,))
+    if page_obj.number > 1:
+        canonical_path += f"?page={page_obj.number}"
+        title = category_obj.seo_title or category_obj.name
+        suffix = f" — страница {page_obj.number}"
+        if len(title + suffix) > 60:
+            title = title.partition(" — ")[0]
+        title += suffix
+        # Reuse the page's queryset cache when rendering cards, without querying a separate slice.
+        examples = ", ".join([product.name for product in products][:2])
+        description = (
+            f"«{category_obj.name}», страница {page_obj.number} из {page_obj.paginator.num_pages}. "
+            f"{examples}. Ориентировочные цены за кг и заказ в Калининграде."
+        )
+    elif not category_obj.seo_description and len(description) < 80:
         description = (
             f"{description.rstrip('.')}."
             " Выберите товары и укажите нужный вес. Менеджер подтвердит наличие и итоговую стоимость."
         )
-    canonical_path = reverse("catalog:category", args=(category_obj.slug,))
-    if page_obj.number > 1:
-        canonical_path += f"?page={page_obj.number}"
 
     return render(
         request,
         "catalog/category.html",
         {
             "page_title": category_obj.name,
-            "seo_title": category_obj.seo_title or f"{category_obj.name} — Калининградская рыбёшка",
-            "meta_description": (category_obj.seo_description or description)[:320],
+            "seo_title": title,
+            "meta_description": description[:320],
             "canonical_url": request.build_absolute_uri(canonical_path),
             "category": category_obj,
             "child_categories": child_categories,
