@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+  <header class="page-heading">
+    <h1>{{ page_title }}</h1>
+  </header>
+  <div class="company-story cream-panel">
+    <figure class="company-story-image">
+      <img src="{% static 'img/about/seafood-table.webp' %}" width="1536" height="1024" alt="Рыбная тарелка с копчёной скумбрией и ломтиками красной рыбы" fetchpriority="high">
+    </figure>
+    <div class="rich-copy">
+      <p>Для тонкой нарезки нужна плотная мякоть, для салата удобнее рыба, которую можно разобрать на крупные кусочки. Сравните способы приготовления и разделки, прежде чем выбрать вес.</p>
+      <p>Цены указаны за килограмм и служат ориентиром. Менеджер подтвердит наличие, фактический вес и итоговую стоимость.</p>
+      <a class="text-link" href="{% url 'home' %}#assortment">Весь ассортимент</a>
+    </div>
+  </div>
+  {% for question, text, examples in guide_sections %}
+    <section class="company-service">
+      <h2>{{ question }}</h2>
+      <div class="rich-copy">
+        <p>{{ text }}</p>
+        {% for product in examples %}
+          <div><a class="text-link" href="{% url 'catalog:product' product.slug %}">{{ product.name }} · {{ product.price_per_kg|floatformat:2 }} ₽/кг</a></div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  <section class="company-service">
+    <h2>Как заказать рыбу в Калининграде?</h2>
+    <div class="rich-copy">
+      <p>Перейдите по названию рыбы, укажите вес в целых килограммах и добавьте товар в корзину. Выберите доставку или самовывоз и оставьте телефон. Менеджер свяжется с вами для согласования заказа.</p>
+      <a class="text-link" href="{% url 'content:delivery' %}">Зоны и стоимость доставки</a>
+      <p>Для магазина, кафе или ресторана можно <a href="{% url 'inquiries:wholesale' %}">запросить оптовый прайс-лист</a>.</p>
+    </div>
+  </section>
+{% endblock %}

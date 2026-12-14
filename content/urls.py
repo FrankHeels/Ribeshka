@@ -5,6 +5,7 @@ from . import views
 
 app_name = "content"
 urlpatterns = [
+    path("kak-vybrat-rybu/", views.fish_guide, name="fish_guide"),
     path("about/", views.about, name="about"),
     path("delivery/", views.delivery, name="delivery"),
     path("contacts/", views.contacts, name="contacts"),

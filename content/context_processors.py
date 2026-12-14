@@ -7,6 +7,7 @@ CANONICAL_ROUTES = frozenset({
     "home",
     "inquiries:wholesale",
     "content:about",
+    "content:fish_guide",
     "content:delivery",
     "content:contacts",
     "catalog:category",

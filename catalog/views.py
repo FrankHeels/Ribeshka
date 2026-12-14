@@ -60,6 +60,7 @@ def category(request, slug):
             "child_categories": child_categories,
             "products": products,
             "page_obj": page_obj,
+            "page_numbers": page_obj.paginator.get_elided_page_range(page_obj.number, on_each_side=2, on_ends=1),
             "breadcrumbs": category_breadcrumbs(category_obj),
         },
     )
