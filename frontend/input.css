@@ -453,6 +453,7 @@ h1, h2, h3 { margin-bottom: 1.25rem; }
 .product-delivery { margin-top: 1rem; font-size: .875rem; }
 .product-description { margin-top: 3rem; padding: 2.5rem; }
 .product-description h2 { font-size: 2rem; }
+.product-description .text-link + nav { margin-top: 1.5rem; }
 .rich-copy { max-width: var(--reading-width); line-height: 1.7; }
 .rich-copy p:last-child { margin-bottom: 0; }
 .product-placeholder { aspect-ratio: 1; border-radius: var(--radius-card); }
