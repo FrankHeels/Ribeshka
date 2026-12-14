@@ -3,13 +3,17 @@
 import json
 from decimal import Decimal
 from html import escape
+from pathlib import Path
 from xml.etree import ElementTree
 
+from django.contrib.staticfiles import finders
 from django.test import Client, TestCase
 from django.urls import reverse
+from PIL import Image
 
 from catalog.models import Category, Product, ProductImage
 from catalog.related import related_products
+from content.fish_guide import SECTIONS
 from content.models import ContentPage, SiteSettings
 from orders.cart import CART_SESSION_KEY
 
@@ -250,13 +254,80 @@ class PublicSearchMetadataTests(TestCase):
             with self.subTest(page=page):
                 response = self.client.get(path, {"page": page, "utm_source": "seo-test"}, secure=True)
                 self.assert_canonical(response, path + expected_suffix)
-                self.assertContains(response, f"<title>{escape(self.category.seo_title)}</title>")
-                self.assertContains(response, f'<meta name="description" content="{escape(self.category.seo_description)}">')
+                if expected_suffix:
+                    self.assertContains(response, "<title>Категория &amp; рыба — страница 2</title>")
+                    self.assertIn("Public SEO fish 12", response.context["meta_description"])
+                    self.assertNotIn("Public SEO fish 00", response.context["meta_description"])
+                    self.assertIn("страница 2 из 2", response.context["meta_description"])
+                    self.assertNotIn("999", response.context["seo_title"])
+                else:
+                    self.assertContains(response, f"<title>{escape(self.category.seo_title)}</title>")
+                    self.assertContains(response, f'<meta name="description" content="{escape(self.category.seo_description)}">')
                 other_page = path if expected_suffix else "?page=2"
                 self.assertContains(response, f'href="{other_page}"')
                 self.assertNotContains(response, 'href="?page=1"')
                 for product in self.unavailable_products:
                     self.assertNotContains(response, reverse("catalog:product", args=(product.slug,)))
+
+    def test_category_snippet_names_only_public_products_on_that_page_and_escapes_them(self):
+        path = reverse("catalog:category", args=(self.category.slug,))
+        Category.objects.filter(pk=self.category.pk).update(seo_title="", seo_description="")
+        Product.objects.filter(pk=self.products[-1].pk).update(name='Язь "Домашний" <тест>')
+        response = self.client.get(path, {"page": 2})
+        self.assertIn("Public SEO fish", response.context["seo_title"])
+        self.assertIn("страница 2", response.context["seo_title"])
+        description = response.context["meta_description"]
+        self.assertIn('Язь "Домашний" <тест>', description)
+        self.assertNotIn("Unavailable SEO fish", description)
+        self.assertContains(response, f'<meta name="description" content="{escape(description)}">')
+        self.assertContains(response, f'<meta property="og:description" content="{escape(description)}">')
+
+    def test_guide_topic_links_have_unique_targets_and_product_matches(self):
+        guide = self.client.get(reverse("content:fish_guide"))
+        names = []
+        for anchor, question, _, examples in SECTIONS:
+            with self.subTest(anchor=anchor):
+                self.assertContains(guide, f'id="{anchor}"', count=1)
+                self.assertContains(guide, f'href="#{anchor}">{escape(question)}</a>', count=1)
+                names.extend(examples)
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_long_category_title_keeps_subject_and_actual_page_number(self):
+        Category.objects.filter(pk=self.category.pk).update(
+            seo_title="Рыба холодного копчения в Калининграде — цены за кг",
+        )
+        path = reverse("catalog:category", args=(self.category.slug,))
+        response = self.client.get(path, {"page": 8})
+        self.assertContains(response, "<title>Рыба холодного копчения в Калининграде — страница 2</title>")
+
+    def test_guide_anchor_answers_product_question_and_survives_catalog_changes(self):
+        guide = reverse("content:fish_guide")
+        fish = self.products[0]
+        path = reverse("catalog:product", args=(fish.slug,))
+        Product.objects.filter(pk=fish.pk).update(name="Юкола судака")
+        page = self.client.get(path)
+        self.assertContains(page, f'href="{guide}#yukola"')
+        self.assertContains(page, "Какую юколу выбрать для нарезки?")
+        advice = self.client.get(guide)
+        self.assertContains(advice, 'id="yukola"', count=1)
+        self.assertContains(advice, f'href="{path}"')
+        Product.objects.filter(pk=fish.pk).update(name="Другая рыба")
+        self.assertNotContains(self.client.get(path), f'href="{guide}#yukola"')
+        self.assertNotContains(self.client.get(guide), f'href="{path}"')
+
+    def test_public_page_loads_small_logo_and_square_favicon_but_keeps_social_original(self):
+        response = self.client.get(reverse("content:about"), secure=True)
+        self.assertContains(response, 'src="/static/img/brand-logo-240.webp"', count=2)
+        self.assertContains(response, 'sizes="96x96" href="/static/img/favicon-96.png"')
+        self.assertNotContains(response, 'src="/static/img/brand-logo.png"')
+        self.assertContains(response, 'property="og:image" content="https://testserver/static/img/brand-logo.png"')
+        self.assertLessEqual(len(response.context["seo_title"]), 60)
+        for filename, size in (("brand-logo-240.webp", (240, 204)), ("favicon-96.png", (96, 96))):
+            file = Path(finders.find("img/" + filename))
+            self.assertLess(file.stat().st_size, 50000)
+            with Image.open(file) as logo:
+                self.assertEqual(logo.size, size)
+                self.assertIn("A", logo.getbands())
 
     def test_consolidated_size_urls_redirect_only_to_public_equivalents(self):
         old = "08-c3727dd856b711f10a801948001e10bd"
