@@ -9,6 +9,7 @@ from catalog.models import Product
 from catalog.public_categories import SMOKED_CATEGORY_SLUG, SMOKED_CHILD_SLUGS, public_categories
 from .legal_documents import LEGAL_DOCUMENTS, render_legal_document
 from .contact_location import CONTACT_LOCATION
+from .fish_guide import guide_sections
 from .models import ConsentRevision, ContentPage
 
 
@@ -90,6 +91,13 @@ def home(request):
     )
 
 
+SEARCH_TITLES = {
+    ContentPage.Key.ABOUT: "Производство копчёной и вяленой рыбы — Калининградская рыбёшка",
+    ContentPage.Key.DELIVERY: "Доставка рыбы в Калининграде — стоимость и самовывоз",
+    ContentPage.Key.CONTACTS: "Калининградская рыбёшка — адрес в Гурьевске и телефон",
+}
+
+
 def _page(request, *, key, title, description, notice, template="content/page.html", extra_context=None):
     page = ContentPage.objects.filter(key=key).first()
     page_title = page.title if page and page.title else title
@@ -98,7 +106,7 @@ def _page(request, *, key, title, description, notice, template="content/page.ht
         template,
         {
             "page_title": page_title,
-            "seo_title": page.seo_title if page else "",
+            "seo_title": (page.seo_title if page else "") or SEARCH_TITLES.get(key, ""),
             "meta_description": page.seo_description if page and page.seo_description else description,
             "content_notice": notice,
             "page_body": page.body if page else "",
@@ -106,6 +114,20 @@ def _page(request, *, key, title, description, notice, template="content/page.ht
             **(extra_context or {}),
         },
     )
+
+
+@require_safe
+def fish_guide(request):
+    return render(request, "content/fish-guide.html", {
+        "page_title": "Как выбрать копчёную и вяленую рыбу",
+        "seo_title": "Как выбрать рыбу для нарезки, салата и ужина в Калининграде",
+        "meta_description": (
+            "Чем отличаются горячее и холодное копчение, что такое провесная форель, "
+            "как выбрать угря и разделку пеламиды. Советы к столу и цены за кг в Калининграде."
+        ),
+        "breadcrumbs": [{"label": "Как выбрать рыбу"}],
+        "guide_sections": guide_sections(),
+    })
 
 
 def about(request):
@@ -243,32 +265,33 @@ def robots(request):
     )
 
 
+@require_safe
 def sitemap(request):
-    locations = [
-        request.build_absolute_uri(reverse(name))
+    absolute = request.build_absolute_uri
+    entries = [
+        {"url": absolute(reverse(name))}
         for name in (
             "home",
             "inquiries:wholesale",
             "content:about",
+            "content:fish_guide",
             "content:delivery",
             "content:contacts",
         )
     ]
-    locations.extend(
-        request.build_absolute_uri(reverse("catalog:category", args=(slug,)))
-        for slug in public_categories()
-        .order_by()
-        .values_list("slug", flat=True)
-        .distinct()
+    entries.extend(
+        {"url": absolute(reverse("catalog:category", args=(slug,)))}
+        for slug in public_categories().order_by().values_list("slug", flat=True).distinct()
     )
-    locations.extend(
-        request.build_absolute_uri(reverse("catalog:product", args=(slug,)))
-        for slug in Product.objects.published().values_list("slug", flat=True)
-    )
+    for product in Product.objects.published().only("slug").prefetch_related("images"):
+        entries.append({
+            "url": absolute(reverse("catalog:product", args=(product.slug,))),
+            "images": [absolute(photo.url) for photo in product.photos if photo.url][:1000],
+        })
     return render(
         request,
         "sitemap.xml",
-        {"locations": locations},
+        {"entries": entries},
         content_type="application/xml; charset=utf-8",
     )
 
@@ -286,6 +309,7 @@ def llms(request):
         "",
     ]
     for route, label, summary in (
+        ("content:fish_guide", "Как выбрать рыбу", "Копчение, разделка и выбор рыбы для разных блюд."),
         ("home", "Главная и ассортимент", "Выбор рыбы и переход к розничной заявке через корзину."),
         ("inquiries:wholesale", "Оптовая заявка", "Отдельный запрос ассортимента и условий поставки для бизнеса."),
         ("content:delivery", "Доставка и самовывоз", "Зоны доставки и порядок согласования получения заказа."),

@@ -156,12 +156,85 @@ class PublicSearchMetadataTests(TestCase):
         locations = [node.text for node in root.findall("{*}url/{*}loc")]
         expected_paths = {
             reverse(name)
-            for name in ("home", "inquiries:wholesale", "content:about", "content:delivery", "content:contacts")
+            for name in ("home", "inquiries:wholesale", "content:about", "content:delivery", "content:contacts", "content:fish_guide")
         }
         expected_paths.add(reverse("catalog:category", args=(self.category.slug,)))
         expected_paths.update(reverse("catalog:product", args=(product.slug,)) for product in self.products)
         self.assertEqual(set(locations), {f"https://testserver{path}" for path in expected_paths})
         self.assertEqual(len(locations), len(expected_paths))
+
+    def test_sitemap_includes_only_product_photos_for_their_public_pages(self):
+        product = self.products[0]
+        ProductImage.objects.bulk_create([
+            ProductImage(product=product, image="fish.jpg"),
+            ProductImage(product=product, image="main.jpg", is_primary=True),
+            ProductImage(product=self.unavailable_products[0], image="hidden.jpg"),
+            ProductImage(product=self.unavailable_products[1], image="blocked.jpg"),
+        ])
+        response = self.client.get(reverse("sitemap"), secure=True)
+        root = ElementTree.fromstring(response.content)
+        ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9",
+              "i": "http://www.google.com/schemas/sitemap-image/1.1"}
+        photos = {
+            entry.findtext("s:loc", namespaces=ns): [img.text for img in entry.findall("i:image/i:loc", ns)]
+            for entry in root.findall("s:url", ns) if entry.find("i:image", ns) is not None
+        }
+        url = "https://testserver" + reverse("catalog:product", args=(product.slug,))
+        self.assertEqual(photos, {url: ["https://testserver/media/fish.jpg", "https://testserver/media/main.jpg"]})
+
+    def test_guide_answers_buyers_and_links_only_eligible_products_with_live_prices(self):
+        guide = reverse("content:fish_guide")
+        fish, hidden, blocked = self.products[0], *self.unavailable_products[:2]
+        for product, name in ((fish, "Провесная форель"), (hidden, "Копчёный угорь"), (blocked, "Филе угря")):
+            Product.objects.filter(pk=product.pk).update(name=name)
+        response = self.client.get(guide, {"ref": "google"}, secure=True)
+        self.assert_canonical(response, guide)
+        self.assertContains(response, "Что такое провесная форель")
+        self.assertContains(response, reverse("catalog:product", args=(fish.slug,)))
+        self.assertContains(response, "120,00")
+        for product in (hidden, blocked):
+            self.assertNotContains(response, product.slug)
+        self.assertContains(self.client.get("/"), f'href="{guide}"')
+        self.assertContains(self.client.get("/llms.txt"), guide)
+        self.assertEqual(self.client.head(guide).status_code, 200)
+        self.assertEqual(self.client.post(guide).status_code, 405)
+        Product.objects.all().update(is_published=False)
+        response = self.client.get(guide)
+        self.assertContains(response, "Что такое провесная форель")
+        self.assertNotContains(response, fish.slug)
+        self.assertNotContains(response, "120,00")
+
+    def test_category_advice_numbered_navigation_and_schema_follow_actual_page(self):
+        Category.objects.filter(pk=self.category.pk).update(description="Совет <покупателю>")
+        for n in range(13, 49):
+            Product.objects.create(name=f"Public SEO fish {n}", category=self.category, slug=f"new-{n}",
+                                   is_published=True, price_per_kg=10)
+        path = reverse("catalog:category", args=(self.category.slug,))
+        first = self.client.get(path)
+        self.assertContains(first, "Совет &lt;покупателю&gt;")
+        for n in range(2, 6):
+            self.assertContains(first, f'href="?page={n}"')
+        last = self.client.get(path + "?page=5", secure=True)
+        self.assertNotContains(last, "Совет &lt;покупателю&gt;")
+        self.assertContains(last, f'href="{path}"')
+        collection = self.graph(last)[1]
+        self.assertEqual(collection["url"], "https://testserver" + path + "?page=5")
+        items = collection["mainEntity"]["itemListElement"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["url"], "https://testserver/catalog/products/new-48/")
+        self.assertEqual(items[0]["position"], 49)
+
+    def test_contacts_show_verified_map_coordinates_only_for_matching_public_address(self):
+        settings, _ = SiteSettings.objects.update_or_create(pk=1, defaults={"address": "г. Гурьевск, ул. Каштановая, 1Б"})
+        contacts = reverse("content:contacts")
+        org = self.graph(self.client.get(contacts))[1]
+        self.assertEqual(org["location"]["geo"]["latitude"], 54.764501)
+        self.assertEqual(org["location"]["geo"]["longitude"], 20.608287)
+        self.assertEqual(org["location"]["address"], settings.address)
+        SiteSettings.objects.filter(pk=1).update(address="Новый адрес")
+        self.assertNotIn("location", self.graph(self.client.get(contacts))[1])
+        ContentPage.objects.update_or_create(key="contacts", defaults={"seo_title": "Наш адрес"})
+        self.assertContains(self.client.get(contacts), "<title>Наш адрес</title>")
 
     def test_product_metadata_is_escaped_and_tracking_does_not_change_canonical(self):
         product = self.products[0]
@@ -179,10 +252,32 @@ class PublicSearchMetadataTests(TestCase):
                 self.assert_canonical(response, path + expected_suffix)
                 self.assertContains(response, f"<title>{escape(self.category.seo_title)}</title>")
                 self.assertContains(response, f'<meta name="description" content="{escape(self.category.seo_description)}">')
-                other_page = "1" if expected_suffix else "2"
-                self.assertContains(response, f'href="?page={other_page}"')
+                other_page = path if expected_suffix else "?page=2"
+                self.assertContains(response, f'href="{other_page}"')
+                self.assertNotContains(response, 'href="?page=1"')
                 for product in self.unavailable_products:
                     self.assertNotContains(response, reverse("catalog:product", args=(product.slug,)))
+
+    def test_consolidated_size_urls_redirect_only_to_public_equivalents(self):
+        old = "08-c3727dd856b711f10a801948001e10bd"
+        new = "1-db98e0de56b711f10a8004f5001cebf8"
+        old_path = reverse("catalog:product", args=(old,))
+        new_path = reverse("catalog:product", args=(new,))
+        Product.objects.filter(pk=self.unavailable_products[0].pk).update(slug=old)
+        target = Product.objects.filter(pk=self.products[0].pk)
+        target.update(slug=new)
+        for method in (self.client.get, self.client.head):
+            response = method(old_path + "?next=//invalid.example")
+            self.assertRedirects(response, new_path, status_code=301)
+        self.assertNotContains(self.client.get(reverse("sitemap")), old)
+        self.assertEqual(self.client.post(old_path).status_code, 404)
+        target.update(integration_block_reason="archived")
+        self.assertEqual(self.client.get(old_path).status_code, 404)
+        target.update(integration_block_reason="", is_published=False)
+        self.assertEqual(self.client.get(old_path).status_code, 404)
+        target.update(is_published=True)
+        Product.objects.filter(slug=old).update(is_published=True)
+        self.assert_canonical(self.client.get(old_path, secure=True), old_path)
 
     def test_unpublished_and_blocked_catalog_urls_are_not_public_search_pages(self):
         paths = [reverse("catalog:product", args=(product.slug,)) for product in self.unavailable_products]
@@ -311,17 +406,17 @@ class PublicSearchMetadataTests(TestCase):
         path = reverse("catalog:product", args=(product.slug,))
         response = self.client.get(path, {"ref": "test"}, secure=True)
         _, entity = self.graph(response)
-        self.assertEqual(entity["@type"], "Product")
-        self.assertEqual(entity["@id"], f"https://testserver{path}#product")
+        self.assertEqual(entity["@type"], "ItemPage")
+        self.assertEqual(entity["@id"], f"https://testserver{path}#webpage")
         self.assertEqual(entity["url"], "https://testserver" + path)
         self.assertEqual(entity["name"], product.name)
-        self.assertEqual(entity["category"], product.category.name)
+        self.assertEqual(entity["isPartOf"]["name"], product.category.name)
         self.assertEqual(entity["description"], payload)
         self.assertNotContains(response, payload)
         for key in ("image", "offers", "price", "availability", "aggregateRating", "review"):
             self.assertNotIn(key, entity)
         category = self.client.get(reverse("catalog:category", args=(self.category.slug,)))
-        self.assertEqual([item["@type"] for item in self.graph(category)], ["BreadcrumbList"])
+        self.assertEqual([item["@type"] for item in self.graph(category)], ["BreadcrumbList", "CollectionPage"])
 
     def test_public_links_cover_catalog_and_match_product_graph(self):
         other = Product.objects.create(
@@ -342,8 +437,8 @@ class PublicSearchMetadataTests(TestCase):
             for item in related:
                 path = reverse("catalog:product", args=(item.slug,))
                 self.assertContains(response, f'<a href="{path}">{escape(item.name)}</a>', html=True)
-                expected.append({"@id": f"https://testserver{path}#product"})
-            self.assertEqual(self.graph(response)[1]["isRelatedTo"], expected)
+                expected.append(f"https://testserver{path}")
+            self.assertEqual(self.graph(response)[1]["relatedLink"], expected)
             for hidden in self.unavailable_products:
                 self.assertNotContains(response, hidden.slug)
         self.assertEqual(incoming, {item.pk for item in public})
@@ -362,7 +457,7 @@ class PublicSearchMetadataTests(TestCase):
         Product.objects.filter(pk=trout.pk).update(integration_block_reason="archived")
         response = self.client.get(path)
         self.assertNotContains(response, "related-products-title")
-        self.assertNotIn("isRelatedTo", self.graph(response)[1])
+        self.assertNotIn("relatedLink", self.graph(response)[1])
 
     def test_related_links_need_one_query_including_visible_names_and_slugs(self):
         with self.assertNumQueries(1):

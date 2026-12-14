@@ -28,6 +28,15 @@ def _organization(context, home, *, include_contacts=False):
         ):
             if value.strip():
                 organization[key] = value.strip()
+        location = context.get("contact_location")
+        if location and organization.get("address") == location["address"]:
+            longitude, latitude = location["coordinates"]
+            organization["location"] = {
+                "@type": "Place",
+                "address": location["address"],
+                "geo": {"@type": "GeoCoordinates", "latitude": latitude, "longitude": longitude},
+                "hasMap": location["map_url"],
+            }
     return organization
 
 
@@ -59,15 +68,20 @@ def _breadcrumbs(context, home, canonical):
     return {"@type": "BreadcrumbList", "itemListElement": items}
 
 
-def _product(context, canonical):
+def _product_page(context, canonical):
+    # The order is a request. No firm offer or verified reviews for a Product snippet.
     product = context["product"]
     absolute = context["request"].build_absolute_uri
     entity = {
-        "@type": "Product",
-        "@id": canonical + "#product",
+        "@type": "ItemPage",
+        "@id": canonical + "#webpage",
         "url": canonical,
         "name": product.name,
-        "category": product.category.name,
+        "isPartOf": {
+            "@type": "CollectionPage",
+            "url": absolute(reverse("catalog:category", args=(product.category.slug,))),
+            "name": product.category.name,
+        },
     }
     description = product.short_description.strip() or product.description.strip()
     if description:
@@ -76,11 +90,30 @@ def _product(context, canonical):
     if photo and photo.url:
         entity["image"] = absolute(photo.url)
     if context.get("related_products"):
-        entity["isRelatedTo"] = [
-            {"@id": absolute(reverse("catalog:product", args=(item.slug,))) + "#product"}
+        entity["relatedLink"] = [
+            absolute(reverse("catalog:product", args=(item.slug,)))
             for item in context["related_products"]
         ]
     return entity
+
+
+def _category_page(context, canonical):
+    absolute = context["request"].build_absolute_uri
+    items = [
+        {
+            "@type": "ListItem",
+            "position": position,
+            "name": product.name,
+            "url": absolute(reverse("catalog:product", args=(product.slug,))),
+        }
+        for position, product in enumerate(context["products"], start=context["page_obj"].start_index())
+    ]
+    return {
+        "@type": "CollectionPage",
+        "url": canonical,
+        "name": context["category"].name,
+        "mainEntity": {"@type": "ItemList", "itemListElement": items},
+    }
 
 
 def _preview_image(context):
@@ -92,6 +125,8 @@ def _preview_image(context):
             return photo.url, photo.alt_text or product.name
     if category and category.image:
         return category.image.url, category.name
+    if context.get("guide_sections"):
+        return static("img/about/seafood-table.webp"), "Рыбная тарелка со скумбрией и красной рыбой"
     return static("img/brand-logo.png"), BRAND
 
 
@@ -116,7 +151,9 @@ def search_metadata(context):
     elif context.get("breadcrumbs"):
         entities = [_breadcrumbs(context, home, canonical)]
         if context.get("product"):
-            entities.append(_product(context, canonical))
+            entities.append(_product_page(context, canonical))
+        elif context.get("category") and context.get("page_obj"):
+            entities.append(_category_page(context, canonical))
         elif canonical == request.build_absolute_uri(reverse("content:contacts")):
             entities.append(_organization(context, home, include_contacts=True))
     if entities:

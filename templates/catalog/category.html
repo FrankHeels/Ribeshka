@@ -2,6 +2,10 @@
 {% block content %}
   <header class="page-heading">
     <h1>{{ category.name }}</h1>
+    {% if page_obj.number == 1 %}
+      {% if category.description %}<p>{{ category.description }}</p>{% endif %}
+      <a class="text-link" href="{% url 'content:fish_guide' %}">Как выбрать рыбу для нарезки, салата или ужина</a>
+    {% endif %}
   </header>
   {% if child_categories %}
     <nav aria-label="Виды копчения">
@@ -17,9 +21,17 @@
   {% endif %}
   {% if page_obj and page_obj.has_other_pages %}
     <nav class="pagination" aria-label="Страницы категории">
-      {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Предыдущая</a>{% endif %}
-      <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
-      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Следующая</a>{% endif %}
+      {% for number in page_numbers %}
+        {% if number == page_obj.number %}
+          <span aria-current="page">Страница {{ number }} из {{ page_obj.paginator.num_pages }}</span>
+        {% elif number == page_obj.paginator.ELLIPSIS %}
+          <span aria-hidden="true">{{ number }}</span>
+        {% elif number == 1 %}
+          <a href="{% url 'catalog:category' category.slug %}" aria-label="Страница 1">1</a>
+        {% else %}
+          <a href="?page={{ number }}" aria-label="Страница {{ number }}">{{ number }}</a>
+        {% endif %}
+      {% endfor %}
     </nav>
   {% endif %}
 {% endblock %}

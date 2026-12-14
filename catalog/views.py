@@ -1,5 +1,5 @@
 from django.core.paginator import Paginator
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from orders.cart import MIN_RETAIL_WEIGHT
@@ -17,6 +17,18 @@ from .related import related_products
 
 
 PRODUCTS_PER_PAGE = 12
+
+# Only the permanent size consolidations in docs/moysklad/MoySklad-catalog-review.md.
+# Never infer a replacement from similar names or redirect unrelated hidden records.
+CONSOLIDATED_SIZES = {
+    # Копчёный угорь
+    "08-c3727dd856b711f10a801948001e10bd": "1-db98e0de56b711f10a8004f5001cebf8",
+    "1-32e322b0a1f111f10a800cd10022173b": "1-db98e0de56b711f10a8004f5001cebf8",
+    "12-f35b460d56b711f10a8008cf001c7e38": "1-db98e0de56b711f10a8004f5001cebf8",
+    # Вяленая корюшка и морской окунь горячего копчения
+    "25-724eddc6966311f10a800cb0001e5570": "17-250755b5966511f10a800cb0001e92e0",
+    "product-0ffa90bab35411f10a801163001418e4": "product-72208bdbadf311f10a800d36001bb1a6",
+}
 
 
 def _published_products():
@@ -60,12 +72,20 @@ def category(request, slug):
             "child_categories": child_categories,
             "products": products,
             "page_obj": page_obj,
+            "page_numbers": page_obj.paginator.get_elided_page_range(page_obj.number, on_each_side=2, on_ends=1),
             "breadcrumbs": category_breadcrumbs(category_obj),
         },
     )
 
 
 def product(request, slug):
+    replacement = CONSOLIDATED_SIZES.get(slug)
+    if replacement and request.method in ("GET", "HEAD"):
+        published = Product.objects.published()
+        if not published.filter(slug=slug).exists():
+            get_object_or_404(published.only("slug"), slug=replacement)
+            return redirect("catalog:product", slug=replacement, permanent=True)
+
     product_obj = get_object_or_404(_published_products(), slug=slug)
     meta_description = product_obj.seo_description
     if not meta_description:
