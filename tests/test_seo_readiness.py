@@ -258,6 +258,27 @@ class PublicSearchMetadataTests(TestCase):
                 for product in self.unavailable_products:
                     self.assertNotContains(response, reverse("catalog:product", args=(product.slug,)))
 
+    def test_consolidated_size_urls_redirect_only_to_public_equivalents(self):
+        old = "08-c3727dd856b711f10a801948001e10bd"
+        new = "1-db98e0de56b711f10a8004f5001cebf8"
+        old_path = reverse("catalog:product", args=(old,))
+        new_path = reverse("catalog:product", args=(new,))
+        Product.objects.filter(pk=self.unavailable_products[0].pk).update(slug=old)
+        target = Product.objects.filter(pk=self.products[0].pk)
+        target.update(slug=new)
+        for method in (self.client.get, self.client.head):
+            response = method(old_path + "?next=//invalid.example")
+            self.assertRedirects(response, new_path, status_code=301)
+        self.assertNotContains(self.client.get(reverse("sitemap")), old)
+        self.assertEqual(self.client.post(old_path).status_code, 404)
+        target.update(integration_block_reason="archived")
+        self.assertEqual(self.client.get(old_path).status_code, 404)
+        target.update(integration_block_reason="", is_published=False)
+        self.assertEqual(self.client.get(old_path).status_code, 404)
+        target.update(is_published=True)
+        Product.objects.filter(slug=old).update(is_published=True)
+        self.assert_canonical(self.client.get(old_path, secure=True), old_path)
+
     def test_unpublished_and_blocked_catalog_urls_are_not_public_search_pages(self):
         paths = [reverse("catalog:product", args=(product.slug,)) for product in self.unavailable_products]
         paths.extend(
