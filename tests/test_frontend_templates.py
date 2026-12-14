@@ -30,6 +30,18 @@ class FrontendTemplateTests(TestCase):
     def render(self, template, context):
         return render_to_string(template, context, request=self.request)
 
+    def test_mobile_home_preloads_fonts_used_for_spacing_in_the_hero(self):
+        home_head = self.render("home.html", {}).partition("</head>")[0]
+        category_head = self.render("catalog/category.html", {}).partition("</head>")[0]
+        for family in ("manrope", "lora"):
+            href = f'/static/fonts/{family}-normal-latin.woff2'
+            self.assertEqual(home_head.count(href), 1)
+            self.assertIn(
+                f'<link rel="preload" href="{href}" as="font" type="font/woff2" crossorigin media="(max-width: 767px)">',
+                home_head,
+            )
+            self.assertNotIn(href, category_head)
+
     # Проверяет форму товара с целыми килограммами и кнопками шагов, затем корзину
     # с допустимым весом 2 кг и ошибочным устаревшим весом 1,5 кг: значение ошибки
     # сохраняется, сумма строки и общая сумма отмечаются недоступными, а live-status

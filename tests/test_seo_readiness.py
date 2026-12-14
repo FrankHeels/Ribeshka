@@ -315,6 +315,32 @@ class PublicSearchMetadataTests(TestCase):
         self.assertNotContains(self.client.get(path), f'href="{guide}#yukola"')
         self.assertNotContains(self.client.get(guide), f'href="{path}"')
 
+    def test_broth_and_trout_advice_links_back_to_available_examples_only(self):
+        guide = reverse("content:fish_guide")
+        examples = (
+            ("bulyon", "Рыбные головы"),
+            ("bulyon", "Рыбные хребты"),
+            ("forel-bez-golovy", "Форель без головы"),
+            ("forel-bez-golovy", "Речная форель холодного копчения"),
+        )
+        for product, (_, name) in zip(self.products, examples):
+            Product.objects.filter(pk=product.pk).update(name=name)
+
+        response = self.client.get(guide)
+        for product, (anchor, name) in zip(self.products, examples):
+            with self.subTest(name=name):
+                path = reverse("catalog:product", args=(product.slug,))
+                self.assertContains(response, f'href="{path}">{name} ·', count=1)
+                self.assertContains(self.client.get(path), f'href="{guide}#{anchor}"')
+
+        Product.objects.filter(pk=self.products[0].pk).update(is_published=False)
+        Product.objects.filter(pk=self.products[2].pk).update(integration_block_reason="archived")
+        response = self.client.get(guide)
+        for index in (0, 2):
+            self.assertContains(response, f'id="{examples[index][0]}"', count=1)
+            self.assertNotContains(response, self.products[index].slug)
+            self.assertContains(response, self.products[index + 1].slug)
+
     def test_public_page_loads_small_logo_and_square_favicon_but_keeps_social_original(self):
         response = self.client.get(reverse("content:about"), secure=True)
         self.assertContains(response, 'src="/static/img/brand-logo-240.webp"', count=2)

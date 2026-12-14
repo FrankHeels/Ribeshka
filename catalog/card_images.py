@@ -13,7 +13,8 @@ from PIL import Image, ImageOps
 from .validators import ALLOWED_IMAGE_FORMATS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 
 
-CARD_WIDTHS = (320, 480, 640, 800, 960)
+MOBILE_CARD_WIDTH = 768
+CARD_WIDTHS = (320, 480, 640, MOBILE_CARD_WIDTH, 800, 960)
 GALLERY_WIDTHS = (240, 480, 768, 1200)
 VARIANT_DIRECTORY = "catalog/card-images"
 INDEX_DIRECTORY = "catalog/card-image-index"
@@ -41,9 +42,10 @@ def _read_index(image, fingerprint):
     return index if index.get("source") == fingerprint else {}
 
 
-def _variants(image, variants, widths):
+def _variants(image, variants, widths, *, skip_missing=False):
     if not isinstance(variants, list) or not 1 <= len(variants) <= len(widths) + 1:
         return []
+    ready = []
     previous_width = 0
     for variant in variants:
         if not isinstance(variant, dict):
@@ -54,10 +56,12 @@ def _variants(image, variants, widths):
         if not isinstance(name, str) or not VARIANT_NAME.fullmatch(name):
             return []
         path = Path(image.storage.path(name))
-        if not path.is_file() or path.stat().st_size == 0:
+        if path.is_file() and path.stat().st_size:
+            ready.append(variant)
+        elif not skip_missing:
             return []
         previous_width = width
-    return variants
+    return ready
 
 
 def _card_attributes(image, variants):
@@ -152,6 +156,14 @@ def _prepare_gallery(image, rendered, icc_profile, source_size):
     return {"width": rendered.width, "height": rendered.height, "variants": variants}
 
 
+def _card_widths(width, height):
+    maximum = min(CARD_WIDTHS[-1], width, height * 4 // 3)
+    maximum -= maximum % 4
+    if not maximum:
+        return []
+    return [size for size in CARD_WIDTHS if size < maximum] + [maximum]
+
+
 def prepare_card_image(image):
     """Prepare stored files once, retaining original and previous preview bytes."""
     if not image:
@@ -162,10 +174,11 @@ def prepare_card_image(image):
         if fingerprint["size"] > MAX_IMAGE_BYTES:
             return False
         index = _read_index(image, fingerprint)
-        variants = _variants(image, index.get("variants"), CARD_WIDTHS)
+        variants = _variants(image, index.get("variants"), CARD_WIDTHS, skip_missing=True)
+        existing = {item["width"]: item for item in variants}
         gallery = index.get("gallery")
         gallery_ready = _gallery_attributes(image, gallery)
-        if variants and gallery_ready:
+        if existing and gallery_ready and list(existing) == _card_widths(gallery["width"], gallery["height"]):
             return True
 
         with Image.open(source_path) as source:
@@ -181,15 +194,16 @@ def prepare_card_image(image):
                 return False
             mode = "RGBA" if "A" in oriented.getbands() or "transparency" in oriented.info else "RGB"
             rendered = oriented.convert(mode)
-            if not variants:
-                maximum_width = min(CARD_WIDTHS[-1], rendered.width, rendered.height * 4 // 3)
-                maximum_width -= maximum_width % 4
-                if maximum_width < 4:
-                    return False
-                widths = sorted({width for width in CARD_WIDTHS if width <= maximum_width} | {maximum_width})
-                for width in widths:
+            widths = _card_widths(*rendered.size)
+            if not widths:
+                return False
+            for width in widths:
+                if width not in existing:
                     preview = ImageOps.fit(rendered, (width, width * 3 // 4), method=Image.Resampling.LANCZOS)
-                    variants.append(_store_preview(image, preview, icc_profile, quality=86))
+                    # A limiting crop of exactly 768px already existed in v2.
+                    quality = 80 if width == MOBILE_CARD_WIDTH and width < widths[-1] else 86
+                    existing[width] = _store_preview(image, preview, icc_profile, quality=quality)
+            variants = [existing[width] for width in widths]
             if not gallery_ready:
                 gallery = _prepare_gallery(image, rendered, icc_profile, fingerprint["size"])
 

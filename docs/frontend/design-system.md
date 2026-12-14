@@ -12,6 +12,9 @@
 - Семантические роли, размеры и интервалы: [`frontend/brand-tokens.css`](../../frontend/brand-tokens.css).
 - Локальные Lora (заголовки) и Manrope (интерфейс): [`frontend/fonts.css`](../../frontend/fonts.css).
   Подключены variable WOFF2 400–700, кириллица, латиница и отдельный знак рубля, `font-display: swap`.
+  На главной до 767px заранее загружаются также латинские подмножества Lora и Manrope.
+  Они содержат пробелы и цифру 0, от ширины которой зависят размеры первого экрана в `ch`.
+  Ранняя загрузка стабилизирует переносы заголовка и вводного текста на телефонах.
   Источники и OFL — в [`../../static/fonts/README.md`](../../static/fonts/README.md).
 - Компоненты и адаптивность: [`frontend/input.css`](../../frontend/input.css).
   [`static/css/site.css`](../../static/css/site.css) собирается через

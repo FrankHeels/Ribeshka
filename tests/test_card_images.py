@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
 
 from django.core.files.base import ContentFile
@@ -14,7 +15,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from PIL import Image, ImageCms
+from PIL import Image, ImageCms, ImageOps
 
 from catalog.models import Category, Product, ProductImage
 
@@ -184,6 +185,59 @@ class CardImageTests(TestCase):
         self.assertEqual(sample["srcset"], image["srcset"])
         self.assertEqual(sample["loading"], "lazy")
         self.assertIn("104px", sample["sizes"])
+
+    def test_existing_v2_index_gains_only_the_missing_card_size(self):
+        photo = self.make_photo(legacy=False)
+        index_path, = (self.media_root / "catalog/card-image-index").glob("*.json")
+        old = json.loads(index_path.read_text())
+        old["version"] = 2
+        for item in old["variants"]:
+            if item["width"] == 768:
+                (self.media_root / item["name"]).unlink()
+        old["variants"] = [item for item in old["variants"] if item["width"] != 768]
+        index_path.write_text(json.dumps(old))
+        before = self.card_variants(self.card_image(photo))
+        self.assertEqual([width for _, width in before], [320, 480, 640, 800, 960])
+        self.assertEqual(json.loads(index_path.read_text()), old)
+        gallery = self.gallery_image(photo)
+
+        with patch("catalog.card_images.ImageOps.fit", wraps=ImageOps.fit) as fit:
+            self.prepare_images()
+            fit.assert_called_once()
+            self.assertEqual(fit.call_args.args[1], (768, 576))
+
+        after = self.card_variants(self.card_image(photo))
+        self.assertEqual([width for _, width in after], [320, 480, 640, 768, 800, 960])
+        self.assertEqual([item for item in after if item[1] != 768], before)
+        self.assertEqual(self.gallery_image(photo), gallery)
+        self.assertEqual(json.loads(index_path.read_text())["version"], 2)
+
+    def test_missing_mobile_card_falls_back_and_repairs_only_that_file(self):
+        photo = self.make_photo(legacy=False)
+        before = self.card_image(photo)
+        variants = {width: url for url, width in self.card_variants(before)}
+        self.assertIn(768, variants)
+        missing = self.media_path(variants[768])
+        with Image.open(missing) as image:
+            self.assertEqual(image.size, (768, 576))
+        missing.unlink()
+        self.assertEqual(self.card_image(photo)["src"], photo.image.url)
+        self.assertFalse(missing.exists())
+        with patch("catalog.card_images.ImageOps.fit", wraps=ImageOps.fit) as fit:
+            self.prepare_images()
+            fit.assert_called_once()
+        self.assertEqual(self.card_image(photo), before)
+        self.assertTrue(missing.is_file())
+
+    def test_card_widths_respect_crop_height_and_skip_complete_indexes(self):
+        for height, expected in ((575, 764), (576, 768), (577, 768)):
+            with self.subTest(height=height):
+                photo = self.make_photo(slug=f"fish-{height}", size=(1200, height), legacy=False)
+                variants = self.card_variants(self.card_image(photo))
+                self.assertEqual([width for _, width in variants], [320, 480, 640, expected])
+        with patch("catalog.card_images.Image.open") as image_open:
+            self.prepare_images()
+            image_open.assert_not_called()
 
     def test_backfill_upgrades_legacy_index_and_repairs_only_missing_gallery_files(self):
         photo = self.make_photo(legacy=False)
