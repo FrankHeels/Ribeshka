@@ -79,8 +79,8 @@ class LegalPageTests(TestCase):
         self.assertContains(response, "Доменя Дмитрий Ростиславович")
         self.assertContains(response, "<dt>ИНН</dt><dd>391300026536</dd>", html=True)
         self.assertContains(response, "<dt>ОГРНИП</dt><dd>323390000050196</dd>", html=True)
-        self.assertContains(response, "б-р Нахимова, д. 1")
-        self.assertContains(response, "г. Гурьевск, ул. Каштановая, 1Б")
+        self.assertContains(response, "б-р Нахимова 1-10")
+        self.assertContains(response, "г. Гурьевск, ул. Каштановая, 1 Б")
         self.assertContains(response, 'href="mailto:domenia@list.ru"')
 
 

@@ -10,7 +10,7 @@ class ContactMapTests(TestCase):
     @override_settings(YANDEX_MAPS_API_KEY="")
     def test_missing_key_keeps_address_and_directions_without_loading_api(self):
         response = self.client.get("/contacts/")
-        self.assertContains(response, "г. Гурьевск, ул. Каштановая, 1Б")
+        self.assertContains(response, "г. Гурьевск, ул. Каштановая, 1 Б")
         self.assertContains(response, "Интерактивная карта сейчас недоступна")
         self.assertContains(response, "Построить маршрут")
         self.assertContains(response, "Открыть в Яндекс Картах")
@@ -33,7 +33,7 @@ class ContactMapTests(TestCase):
         html = response.content.decode()
         data = re.search(r'<script id="contact-map-location" type="application/json">(.*?)</script>', html).group(1)
         location = json.loads(data)
-        self.assertEqual(location["address"], "г. Гурьевск, ул. Каштановая, 1Б")
+        self.assertEqual(location["address"], "г. Гурьевск, ул. Каштановая, 1 Б")
         self.assertEqual(location["coordinates"], [20.608287, 54.764501])
         self.assertEqual(parse_qs(urlparse(location["map_url"]).query)["ll"], ["20.608287,54.764501"])
         self.assertEqual(parse_qs(urlparse(location["directions_url"]).query)["rtext"], ["~54.764501,20.608287"])
