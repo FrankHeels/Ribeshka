@@ -51,7 +51,7 @@
           </div>
           <div>
             <dt>Почтовый адрес</dt>
-            <dd>238340, Калининградская область, г.о. Светловский, г. Светлый, б-р Нахимова, д. 1</dd>
+            <dd>238340, Калининградская область, г.о. Светловский, г. Светлый, б-р Нахимова 1-10</dd>
           </div>
         </dl>
         <p class="seller-claims-note">Претензию можно отправить в свободной форме. Укажите требование и адрес электронной почты или почтовый адрес для ответа.</p>
@@ -60,11 +60,11 @@
   </section>
   <section class="contact-map-section cream-panel" aria-labelledby="contact-map-title" data-contact-map>
     <div class="contact-map-heading">
-      <div><h2 id="contact-map-title">Как нас найти</h2><p>{{ contact_location.address }}</p></div>
+      <div><h2 id="contact-map-title">Как нас найти</h2><p>{{ contact_location.display_address }}</p></div>
       <a class="button button-secondary" href="{{ contact_location.directions_url }}" target="_blank" rel="noopener noreferrer">Построить маршрут <span aria-hidden="true">{% include "partials/arrow-icon.html" with direction="up-right" %}</span></a>
     </div>
     <div class="contact-map-frame">
-      <div id="contact-map" class="contact-map-canvas" role="region" aria-label="Карта: {{ contact_location.address }}" hidden></div>
+      <div id="contact-map" class="contact-map-canvas" role="region" aria-label="Карта: {{ contact_location.display_address }}" hidden></div>
       <div class="contact-map-fallback" data-map-fallback>
         <p role="status" data-map-status>Интерактивная карта сейчас недоступна.</p>
         <a href="{{ contact_location.map_url }}" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах</a>
