@@ -3,7 +3,8 @@ from urllib.parse import urlencode
 
 
 CONTACT_LOCATION = {
-    "address": "г. Гурьевск, ул. Каштановая, 1 Б",
+    "address": "г. Гурьевск, ул. Каштановая, 1Б",
+    "display_address": "г. Гурьевск, ул. Каштановая, 1 Б",
     "coordinates": [20.608287, 54.764501],
     "zoom": 18,
     "map_url": "https://yandex.ru/maps/?" + urlencode({
